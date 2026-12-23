@@ -1,0 +1,22 @@
+format.dat: Helmut fragen
+
+Tilmann: Was fuer eine Schnittstelle sind die CRTs ? RS232-Pegel (+/-12Volt) 
+	oder sind es TTL-Pegel (0 bis 5 Volt) ?
+	
+Tilmann: scopy Autor davon nochmal erfragen/suchen
+
+Tilmann: Z80 Befehle "otir" & "inir" wird unter dem z280 das B-Registar auch
+	auf den Adressbus gelegt? Dies frage ich desswegen, weil ich eine
+	1,2 MB RAMDISK-Karte bekomme (von EDICTA) bei der der obere Teil
+	des Adressbuses (A8-A15) als Bytepointer in dem angesprochenen Sektor
+	fungiert.
+
+Tilmann: zweite Platte oder Compact Flash. Wie wird diese angesprochen?
+	In hard.280 ist nichts erkennbar wie die erste und zweite Platte 
+	unterschieden/angesprochen wird!
+	Kann eine Platte mit 20 GB angeschlossen werden? Oder ist das 
+	schon zu gross.
+
+Tilmann: LDOS.MAC?
+
+

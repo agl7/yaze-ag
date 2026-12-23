@@ -1,0 +1,6 @@
+pli rootcopy
+pli seri-dum
+pli seri-002
+link ser22=rootcopy,plibios,plidio[a](seri-dum[L57C0])
+link rootcopy[a,$$oz],plibios,plidio(seri-002[$$oa,l57C0])
+

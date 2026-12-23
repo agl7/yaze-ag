@@ -1,0 +1,131 @@
+
+
+	How do you exit the emulator?
+
+
+	Use the program
+
+
+	EEEEEEEEEE
+	E
+	E
+	E
+	E
+	EEEEE
+	E
+	E
+	E
+	E
+	EEEEEEEEEE.com
+
+
+
+
+
+	How can you export files to the host environment (without exiting
+	the emulator) ?
+
+
+	Use the program
+
+
+	W               W
+	 W             W
+	  W     W     W
+	   W   W W   W
+	    W W   W W
+	     W     W     .com
+
+
+
+	When you run W.COM without any parameter it tells you how
+	you can use it.
+
+
+
+
+	How can you import files from the host environment (without exiting
+	the emulator) ?
+
+	Use the program
+
+	RRRRRR
+	R     R
+	R     R
+	R     R
+	RRRRRR
+	R     R
+	R      R
+	R       R
+	R        R .com
+
+
+	When you run R.COM without any parameter it tells you how
+	you can use it.
+
+
+
+
+	How can you see which diskfiles and directories are mounted?
+
+	Use the program
+
+
+							 t
+							 t
+	  mmmm   mmmm       oooo    u      u  n nnnn   ttttt
+	 m    m m    m     o    o   u      u  nn    n    t
+	m      m      m   o      o  u      u  n     n    t
+	m      m      m   o      o  u      u  n     n    t
+	m      m      m   o      o  u      u  n     n    t
+	m      m      m    o    o    u    u   n     n    t
+	m      m      m     oooo      uuuu    n     n     tt .com
+
+     -----------------------------------------------------------------		
+
+	     The lines and columns of the terminal emulator
+		  is now determined automatically!
+
+The following disks and directory are defined in .yazerc and PROFILE.SUB:
+
+A: r/w  BOOT_UTILS	BOOT disk with CCP.COM and some utilies (.yazerc)
+B: r/w  CPM3_SYSdsk	Disk with all CP/M 3.1 system utilities (.yazerc)
+			  A section "YAZE-AG" is added in the help file.
+C: r/w  USER.ydsk	User disk
+D: r/o	./disksort/	Connected to the (unix-)directory ./disksort/ (SOURCE)
+E: r/w	disksort.dsk	Submit examples of the DISKSORT project
+F: r/w  zinc.ydsk	System Utilies of the ZINC project from John Elliott
+G: r/w  test-utils-1.10 Test Utilities of the old version yaze-1.10
+H: r/w  hi-c-z280-compiler   A Copy of the C Compiler from HI Tech Soft
+I: r/w  unixlike.ydsk	UNIX like utilities
+J: r/w  mmu-utils	Testfiles for the Memory Management Unit (MMU).
+K: r/w  kermit_szrz.ydsk Kermit and SZ/RZ (Zmodem)
+L: r/w  spl.ydsk	SPL development environment to compile .SPL files
+M: r/w  turbo-modula-2	Modula 2 Compiler of Borland
+N: r/w  testdsk.ydsk	testdisk
+O: r/w  zsm4.4-source   ZSM4 v4.7 Macro Assembler for Z80/Z180/Z280 (source)
+P: r/w  bios3-zsm4      sources of the BIOS3 for YAZE-AG (look 0-README.1ST)
+
+  On every disk is a file named 0-README.1ST.
+
+                   yaze-ag-2.52.0-20 (development version)
+
+  NOW in this version you can mount a (unix-)directory to a CP/M drive. The
+  time stamps of the unix files are present in the simulated CP/M directory!
+
+  To look to the mounted files/directories use MOUNT.COM or SYS MOUNT.
+  To show the contents of a disk use I.COM, II.COM, DIR.COM or 3DIR.COM.
+  To go into the monitor of yaze-ag use SYS.COM (without any parameter).
+  For HELP use HELP.COM. For exiting yaze-ag use E.COM.
+
+  Home page is  https://yaze-ag.de
+
+  If you have a question or you find an error or you miss a feature
+  feel free and send an email to me. My motto "Have a lot of fun :-)"
+
+  You will find the whole documentation of yaze-ag in in $HOME/cpm/doc_html.
+  See also "man yaze" and "man cdm".
+
+  Mai 9, 2026
+  Dipl.-Ing. (FH) Andreas Gerlich   E-Mail: development (at) yaze-ag (dot) de
+

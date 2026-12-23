@@ -1,0 +1,15 @@
+PROGRAM HELLO_WORLD;
+
+PROCEDURE BDOS(WORD function, input);   EXTERNAL;
+
+CONST
+    printStringCmd	= 09h;  { CP/M funtion }
+
+BYTE HelloWorld = ('Hello World!$');
+
+BEGIN
+
+    BDOS(printStringCmd, @HelloWorld);
+
+END HELLO_WORLD.
+

@@ -1,0 +1,18 @@
+mera
+m80
+<=zsm
+<=symbols
+<=listing
+<=alloc
+<=eval
+<=macros
+<=genrel
+<=cpmio
+<^C
+mera
+l80 zsm4_l80/n/y/e,zsm,symbols,listing,alloc,eval,macros,genrel,cpmio
+b:link _zsm4=zsm,symbols,listing,alloc,eval,macros,genrel,cpmio
+;
+; compare _zsm4.com with the original assembler program
+;
+cmp _zsm4.com zsm4.com

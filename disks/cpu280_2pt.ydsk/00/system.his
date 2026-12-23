@@ -1,0 +1,285 @@
+History file for the System BIOS of the CPU280
+----------------------------------------------
+(First Release V1.0 was of 17 November 90)
+
+Messages of version 1.0 through 1.02 only in german language. First
+english software manual describes version 1.02, thus this should not
+arise any problems. TR 930314
+
+V1.01 vom 26.12.90:
+- [nderung: zwischen OUT/JP jetzt IN bzw. 4xNOP statt NOP aufgrund
+  neuestem Errata Sheet.
+- [nderung: Umstellung auf 16-Bit Spur-/Sektornummern.
+- [nderung: alle Parameterblocks auf Maximalwerte f}r GENCPM,
+  diese variabel gemacht durch allgemeine EQUates. Dadurch kein Default-
+  format mehr g}ltig.
+- Test: Umschaltung auf 0 I/O-Waits w{hrend Floppy-I/O.
+  Dazu auch Einf}hrung des Macros IOWAIT in CPU280.LIB.
+
+V1.02 vom 23.01.91:
+- BugFix: Verwendung der Retry-Option nach Diskettenfehlern jetzt
+  uneingeschr{nkt m|glich.
+- Erweiterung: Bei den Abfragen nach Disk-I/O-Fehlern (Abort/Ignore/Retry)
+  ist jetzt auch die Eingabe von ^C zugelassen. In diesem Fall wird ein
+  'Abort' durchgef}hrt und gleichzeitig ein Zeichen ^C an das BDOS gegeben.
+- Erweiterung: Einf}hrung der neuen Spur}bersetzung sowie Verwendung der
+  Kopfnummern aus dem Parameterblock (siehe Format-Manager).
+- Erweiterung: UserF-Funktion 13 'Read Track Diagnostic' f}r neuen
+  Format-Manager. Dadurch bei 'GetVersion' neue Nummer (jetzt 101h).
+- Erweiterung: Durch die SETMMU-Routine von Stefan Nitschke ist jetzt das
+  Directory Hashing auch mit unver{ndertem RESBDOS m|glich.
+- [nderung: Bei Leseversuchen durch den Format-Manager (ReadPhysical)
+  werden keine Fehlermeldungen mehr ausgegeben (auch keine Fragen).
+- [nderung: Die Diskwechselerkennung (Interrupt 200 ms) pr}ft jetzt nur
+  noch die bisher eingeloggten Laufwerke. Dadurch kann es auftreten, da~
+  die Select-LEDs dieser Laufwerke etwas unregelm{~ig flackern, dies hat
+  aber keine weitere Bedeutung.
+  Feststellung: Bei schreibgesch}tzten 3.5"-Disketten kann kein Diskwechsel
+  erkannt werden! (Schalter wird nie bet{tigt.) ALSO VORSICHT!
+- [nderung: bei UserF 'Read ID' wird der Interrupt-Z{hler f}r den Status-
+  Check auf 200ms r}ckgesetzt. Dadurch im Format-Manager bei 'Diskette
+  untersuchen' keine Fehler mehr in der phys. Sektorabfolge.
+- [nderung: bei zu hohen Spurangaben (z.B. aufgrund defekter Parameter)
+  wird nun unter keinen Umst{nden }ber die im Parameterblock spezifizierte
+  Spuranzahl hinausgefahren.
+- [nderung: beim Booten werden Einstellungen und PseudoDisk-Parameter aus
+  einem vom Lader angefertigten Parameterblock }bernommen. Daher ist diese
+  Systemversion nicht mit dem alten Lader kombinierbar.
+- [nderung: Time-Outs bei Diskettenfehlern von 5 auf 1 Sekunde verk}rzt.
+- [nderung (intern): Aufrufkonvention f}r DMASET ge{ndert: HL statt IX.
+
+
+V1.1 of 13 May 1993:
+- Completely rearranged the module structure of the BIOS, especially
+  concerning the disk I/O drivers. Now the KERNEL module contains
+  generalized table-controlled driver routines, which access the various
+  I/O drivers using the Drive Table (thus, the DPH's) only. Every disk I/O
+  module/driver now contains the complete data structures used within
+  itself, while the DPH address is the only public entry of each module.
+- Removed the usage of pseudo-disk configuration data supported by the
+  boot loader. Now using init routines contained in each driver module.
+- Changed disk driver structure and added code so that the same driver
+  source code can be used for both the system BIOS and the boot loader.
+  Also moved all driver-related messages into the modules.
+- Introduced conditional assembly for all hardware options, controlled by
+  a new include file SYSTEM.LIB.
+- Added multi-language support for all system messages and keystrokes.
+  Language is selected via SYSTEM.LIB.
+- Removed internal interrupt stacks and resident boot stack. Now the BIOS
+  uses only the system stack in banked memory, leaving more room for DPB's
+  in the resident BIOS portion.
+- Changed disk-change recognition to not directly patch into the BDOS code,
+  but use the media flag instead. Now also runs with ZPM3.
+- Removed the SETMMU module, putting the code into the INTRPT module.
+  Placed all MMU parameter tables into the BOOT module.
+- Removed the option "bootdsk" for booting the CCP from disk. Now the CCP
+  is always loaded from EPROM directly.
+- Added variable retry counts for disk I/O. These counts will be stored in
+  the Setup NVRAM in a future release.
+- BugFix: After a time-out on one floppy disk drive (which causes an FDC
+  reset), a flag is set so that all other drives are recalibrated before
+  the next access.
+- BugFix: Doubled floppy disk step-time for 40 track drives (parameters
+  are defined for 80 track drives).
+- Added a fully configurable hard disk driver for the IDE interface board.
+  May be expanded to also support other hard disk interfaces.
+- Added optional support of a modified c't SRAM pseudo-drive board with a
+  capacity of 768 KB.
+- Changed several labels and did very many small optimizations in almost
+  any BIOS module.
+- BugFix: After a time-out when logging in a disk, the drive motors are
+  stopped after the programmed time when 'Abort' is chosen.
+- Added code to set the day of week when the RTC is set. So now the auto-
+  matic DSE switching will work properly (switching on sunday).
+- The system BIOS now does not use the secondary register set of the CPU.
+  (This could cause problems with Z3PLUS and some application programs.)
+
+
+V1.11 of 25 November 1993:
+- BugFix: Set timer 1 control registers and RTS1 so that CRT1 works.
+- Changed time-out processing when initialising an IDE harddisk.
+
+
+V1.12 of 21 November 1994:
+- Added second method for disk change recognition (DCHG signal
+  processing); also added option for method selection in SYSTEM.LIB.
+- Added free-running 16-bit counter (10 ms per increment) at fixed
+  address FFFEh (last two bytes of CPU address space) for application
+  timing purposes.
+- Reduced default motor-off delay of floppy drive to 5 seconds if
+  hard-disk is present (if not, still 15 seconds).
+
+
+V1.13 of 15 February 1995:
+- Preserved IX for all Disk-I/O public functions so ZPM3 will run
+  without failures. ZPM3 is a piece of badly written software in this
+  concern: it *never* saves/restores the index registers (though this
+  is not mentioned in the doc's as a requirement for the BIOS)!
+- BugFix: Added DMA-Bug ("HDBug") support in formatting routine so
+  that formatting of HD diskettes immediately after cold boot is now
+  possible.
+- BugFix: parallel use of disks with different densities now doesn't
+  lead to errors (this bug was in older versions too, but showed only
+  under the rare circumstances of two different-density drives positioned
+  on the same track; due to a different track storing method with V1.12,
+  it finally showed regardless of the head positions).
+- BugFix: after an illegal System Call, the parameter displayed in the
+  trap message is now correct (high-byte could be one too low).
+- Made many small changes and modifications, mostly by adding assembly
+  conditionals to make the modules usable for the new system loader.
+- Added self-configuration of the MDrive's directory size. For 512k
+  and 1M of total RAM, there will be 256 entries. For 2M, 512 entries
+  are defined, and 1024 entries at 4M RAM. (The boot loader now always
+  initialises 1024 entries.)
+
+
+V1.13 of 14 March 1995:
+- Fixed a bug in the auto-configuration code for MDrive directory size.
+  (The bug showed only with more than 1 MB of RAM.)
+
+V1.14 vom Bootloader (Loader.280) 2018-12-16 (Andreas Gerlich (agl)):
+- 32KB Bug: Also dass die CPM3.SYS Datei mit nur bis zu einer Groesse von max.
+  32 KB geladen werden konnte. Dieser wurde in soweit bereinigt, dass die
+  CPM3.SYS Datei nun groesser als 32 KB sein darf (die von agl ist 46 KB gross)
+  und jetzt geladen werden kann.
+
+V1.13-06 2018/2019 (6. Unterversion, Andreas Gerlich (agl)):
+- Fuer die beiden seriellen Schnittstellen auf der CPU280-Karte wurden
+  Interrupt-Routinen geschrieben, so dass nun mit 38400 BAUD (das maximale was
+  beide Schnittstellen koennen) Uebertragung statt finden kann ( mit der pol-
+  ling Version war selbst 19200 Baud schon schwierig). Hierbei  werden die
+  Leitungen RTS/CTS vom entfernten Rechner benutzt bzw. die Interrupt-Routinen
+  selber benutzen diese fuer die Flusskontrolle. Das entfernte
+  System (z.B. ein PC/Notebook oder die Linux-Mint-Box die ich dazu benutze,
+  die eine entsprechende RS232-Schnittstelle hat) das einmal ueber ein
+  speziell geloetete Kabel verbunden sein muss (die Belegung der seriellen
+  Schnittstellen der CPU280-Karte ist NICHT PC kompatibel, es kann kein
+  normales serielles PC-Kabel benutzt werden!) muss auch die Leitungen
+  RTS/CTS verdrahtet haben, sonst gehen Zeichen verlohren!!!
+  Die Interrupt-Tabelle wurde um die Eintraege fuer die zwei Interrupts fuer
+  CRT1 und CRT2 erweitert. Die Interruptroutinen selber sind in CHARIO.280 bzw.
+  der korrespondierende Datei CHARIO.ZSM implementiert.
+  Es wurde einmal die CPU-Interne Schnittstelle (ich glaube CRT1) mit einer 
+  Interupt-Routine versehen, als auch eine Interrupt-Routine fuer den TPUART-
+  Baustein der die CRT2 bedient.
+  Mittlerweile habe ich das Programm Move-IT fuer das AUX: Device gepatcht
+  (bzw. die zum patchen benutzte Assemberquelle). Es kann so zwischen der
+  CPU280 und meinem YAZE-AG-Z80-Emulator, der auf einem Linux-System oder auch
+  Windows system laeuft (vorrausgesetzt der Rechner hat eine serielle Schnitt-
+  stelle und die Systeme sind ueber entsprechend speziell geloeteten Kabel ver-
+  bunden), sehr bequem Daten und Programme hin und her kopiert werden.
+
+  ACHTUNG: Die Interruptroutinen funktionieren einwandfrei wenn ich als Ziel-/
+  =======
+  Quell-Laufwerk Laufwerk E: (RAM-Disk) benutze. Wenn ich direkt auf das Lauf-
+  werk A: (5 1/4" Laufwerk bei mir) oder B: (3,5" Laufwerk) abspeichere kommen
+  die Routinen durcheinander und Zeichen gehen verlohren.
+  Also so ganz stabil laufen sie noch nicht. Ich weis nicht ob das an den DMA-
+  Channels liegt die die Floppys bedienen und das System blockieren wenn auf
+  das Floppy-LW zugegrifen wird, oder an sonst was, auf jeden Fall benutze
+  ich sowie immer zuerst die RAM-Disk als Ziel-LW bevor ich die Sachen auf
+  Platte/Floppy kopiere. So gibt's keine Probleme.
+
+- Es wurde eine zweite Festplatte (2,5") mit 17,8 GB an das System ange-
+  schlossen, davon koennen allerdings im Moment nur 989 MB verwendet werden
+  durch die Laufwerke M: - P:. Die entsprechenden Anpassungen und Diskdefini-
+  tionen fuer die Laufwerke M: bis P: wurden den Quellen hinzugefuegt. Es
+  wurde noch zuzsaetzlich Code hinzugefuegt fuer das Ansprechen der zweiten
+  Platte, aber nicht viel weil die vorhandenen Routinen in hard2pt.280/.zsm
+  weitgehend verwendet werden konnten, da schon eine 3,5" Hard-Disk mit 58 MB
+  im System von agl vorhanden war.
+
+V1.13-07 2019-02-22 (7. Unterversion, Andreas Gerlich (agl)):
+- Es gibt auf github ein Projekt namens zsm4 (https://github.com/hperaza/ZSM4)
+  das ist ein Z80/Z180/Z280 Assembler und wurde damals (2019) in der Version
+  4.1 veroeffentlicht. Mittlerweile (2025) gibt es ihn in der Version 4.7.
+  Alle .280 Quellen habe ich damals nach .ZSM kopiert (z.B. CHARIO.280 nach
+  CHARIO.ZSM) und entsprechend geaendert (im Wesentlichen nur bei den if
+  Anweisungen bei bedingter Assemblierung) wenn dies notwendig war. Es mussten
+  nur wenige Aenderungen gemacht werden.
+  Die von mir an mein System angepassten/geaenderten .280 Quellen in dem Paket
+  S113-07z.PMA sind mit der Makefile "sys2pt" uebersetzbar ("2p" fuer zwei
+  Platten und "t" fuer Interrupt-Routinen) und es wird am Ende die Datei
+  CPM3.SYS erstellt.
+  Die .ZSM Quellen (ebenfalls im Archive S113-07z.PMA) werden mit der Makefile
+  "sys2ptz" ("z" fuer ZSM4-Assembler) uebersetzt und es wird natuerlich auch
+  eine CPM3.SYS am Ende erstellt.
+  In beiden Faellen ist die erzeugte CPM3.SYS aufs Byte genau gleich (CRC-
+  Checksumme ist dieselbe).
+  Dem S113-07z.PMA Archive ist auch die highspeed CRC.COM Utility (benutzt die
+  16k Transfere-Read-Funktion von CP/M 3.1) hinzugefuegt mit der das ueber-
+  prueft werden kann. Dem Archive liegt eine CRCKLIST.CRC Datei bei die auto-
+  matisch gescannt wird wenn das CRC.COM Programm ohne Parameter gestartet
+  wird. Die CRCKLIST.CRC Datei von allen Dateien in dem Archive wurde mit
+  "CRC *.* F" erzeugt. Beim Scannen mit CRC.COM werden dort die hinterlegten
+  Dateien (CRCKLIST.CRC ist eine ganz normale Textdatei) gegen die dort
+  hinterlegten CRCs gecheckt. *MATCH* zeigt an die Datei ist gleich wie zu dem
+  Zeitpunkt als die CRCKLIST.CRC erzeugt wurde. Wenn unterschiedlich, weil z.B.
+  eine Quelldatei veraendert wurde, wird dies entsprechend angezeigt (is/was).
+
+- Dem S113-07z.PMA Archive ist der von mir entwickelte und fuer die CPU280
+  angepasste BOOTSYS V2.00 vom 2022-02-10 beigelegt in der Form der Datei
+  BOOTSYS.ZSM/.MAC (BOOTSYS.280 ist noch die alte Version 1.30.1) und kann mit
+  dem Z280-Assembler "ZSM4.COM" uebersetzt und dann mit slrnk, link oder L80
+  gelinkt werden. Mit diesem kann das CP/M 3.1 System von Grund auf neu ge-
+  startet werden, unter einem CP/M 3.1 System selbst. Somit kann eine neue
+  BIOS-Version sofort getestet werden ohne sie in die EPROMS/EEPROMS brennen
+  zu muessen.
+  Dies ermoeglich das sofortige Austesten von neuen BIOS-Funktionen, und das
+  sogar ohne den RESET-Knopf druecken zu muessen.
+
+  Benutzt kann das BOOTSYS.COM-Programm auf zwei Arten:
+
+     1.	Indem das BOOTSYS.COM-Programm aufgerufen wird (ohne Parameter) unter
+	CP/M 2.2/3.1 sucht es nach der CPM3.SYS Datei auf dem Laufwerk das in
+	der Quelle als Default-Laufwerk angegeben ist. Anders kann auch ein LW
+	(z.B. "E:") als Parameter angegeben werden, dann wird auf diesem Lauf-
+	werk nach der Datei CPM3.SYs gesucht. Diese wird dann in den Bereich
+	hinter BOOTSYS.COM in die TPA geladen.
+	Als naechstes wird alles von 100 bis CPM3.SYS-Ende nach Bank 0 kopiert
+	mit Interbank-Moves (xmoves muss im BIOS implementiert sein).
+	In Bank 0 wird dann CPM3.SYS relokiert und alle SYSTEM-Teile an ihre
+	richtigen Speicherstellen relokiert (die entsprechenden Informationen
+	dazu um das machen zu koennen stehen in der CPM3.SYS-Datei selbst).
+	Dann wird in die Kalt-Boot-Routine des BIOS eingesprungen um das CP/M
+	3.1 System zu starten.
+
+     2.	Indem ein CPM3.COM-Programm erzeugt wird, indem BOOTSYS.COM + CPM3.SYS
+	hintereinander zusammen kopiert werden und in die Datei CPM3.COM abge-
+	legt werden. Dies kann man ganz einfach mit dem Kommando 
+
+		pip cpm3.com=bootsys.com,cpm3.sys
+
+	erreichen. (Die Submit-Datei P.SUB erledigt dies!)
+	Durch Aufruf von CPM3.COM kann man dann ganz einfach das System mit der
+	dortigen (neuen) BIOS-Version auch starten.
+
+      -	Bootsys wurde urspruenglich fuer den YAZE-AG-Z80-Emulator von agl
+	entwickelt der unter Linux/FreeBSD/MAC und Windows laeuft. Der Emulator
+	laed zum Start die Datei "yaze-cpm3.boot" und startet diese und diese
+        ist identisch mit der Datei CPM3.COM (Habe CPM3.COM natuerlich von der
+	Systemgenerierung unter YAZE-AG nach UNIX/Linux kopiert und in 
+	yaze-cpm3.boot umbenannt).
+	Also der BOOTSYS relokiert alle Systemteile von dem angehaengten
+	CPM3.SYS und startet das CP/M 3.1 System innerhalb
+	des YAZE-AG-Z80-Emulators (http://yaze-ag.de).
+
+
+V1.2 of 8 March 2017:
+- Initial distribution of RetroBrew Computers system software based
+  almost entirely on V1.13.  Prior signon retained.
+- Boot drive specified in setup is now pushed into SCB at load.  If
+  the boot drive in setup is 'Q' for eeprom, then the boot drive
+  setting in gencpm.dat is retained.  The boot drive setting in
+  gencpm.dat has been changed to E which seems reasonable for any
+  eeprom startup.
+- Corrected a minor error in diskio.280 which was causing timer 0
+  counter to be overwritten if (and only if) a floppy disk startup
+  was attempted.
+- Modified loader to load both cpm3.sys and ccp.com from disk when
+  a disk startup was selected.  Previously, only cpm3.sys was loaded
+  from disk and ccp.com was still being loaded from ROM.  Regardless
+  of where ccp.com is loaded from, it is now cached in RAM at a common
+  location.
+
+

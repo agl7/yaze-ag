@@ -1,0 +1,4 @@
+setdef *,e,h [order=(sub,com)]
+device console [columns=80 lines=94]
+;autotog
+

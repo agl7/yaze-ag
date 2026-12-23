@@ -1,0 +1,619 @@
+	name	'DIOMOD'
+	title	'Direct CP/M Calls From PL/I-80'
+;
+;***********************************************************
+;*                                                         *
+;*      cp/m calls from pl/i for direct i/o                *
+;*                                                         *
+;***********************************************************
+	public  memptr	;return pointer to base of free mem
+	public  memsiz	;return size of memory in bytes
+	public  memwds	;return size of memory in words
+	public  dfcb0	;return address of default fcb 0
+	public  dfcb1	;return address of default fcb 1
+	public  dbuff	;return address of default buffer
+	public  reboot	;system reboot (#0)
+	public  rdcon	;read console character (#1)
+	public  wrcon	;write console character(#2)
+	public  rdrdr	;read reader character (#3)
+	public  wrpun	;write punch character (#4)
+	public  wrlst	;write list character (#5)
+	public  coninp	;direct console input (#6a)
+	public  conout	;direct console output (#6b)
+	public  rdstat	;read console status (#6c)
+	public  getio	;get io byte (#8)
+	public  setio	;set i/o byte (#9)
+	public  wrstr	;write string (#10)
+	public  rdbuf	;read console buffer (#10)
+	public  break	;get console status (#11)
+	public  vers		;get version number (#12)
+	public  reset	;reset disk system (#13)
+	public  select	;select disk (#14)
+	public  open		;open file (#15)
+	public  close	;close file (#16)
+	public  sear		;search for file (#17)
+	public  searn	;search for next (#18)
+	public  delete	;delete file (#19)
+	public  rdseq	;read file sequential mode (#20)
+	public  wrseq	;write file sequential mode (#21)
+	public  make		;create file (#22)
+	public  rename	;rename file (#23)
+	public  logvec	;return login vector (#24)
+	public  curdsk	;return current disk number (#25)
+	public  setdma	;set DMA address (#26)
+	public  allvec	;return address of alloc vector (#27)
+	public  wpdisk	;write protect disk (#28)
+	public  rovec	;return read/only vector (#29)
+	public  filatt	;set file attributes (#30)
+	public  getdpb	;get base of disk parm block (#31)
+	public  getusr	;get user code (#32a)
+	public  setusr	;set user code (#32b)
+	public  rdran	;read random (#33)
+	public  wrran	;write random (#34)
+	public  filsiz	;random file size (#35)
+	public  setrec	;set random record pos (#36)
+	public  resdrv	;reset drive (#37)
+	public  wrranz	;write random, zero fill (#40)
+	public  sgscb	;set/get System Control Block byte/word
+;
+;
+	extrn	?begin		;beginning of free list
+	extrn	?boot		;system reboot entry point
+	extrn	?bdos		;bdos entry point
+	extrn	?dfcb0		;default fcb 0
+	extrn	?dfcb1		;default fcb 1
+	extrn	?dbuff		;default buffer
+;
+;***********************************************************
+;*                                                         *
+;*        equates for interface to cp/m bdos               *
+;*                                                         *
+;***********************************************************
+cr	equ	0dh		;carriage return
+lf	equ	0ah		;line feed
+eof	equ	1ah		;end of file
+;
+readc	equ	1		;read character from console
+writc	equ	2		;write console character
+rdrf	equ	3		;reader input
+punf	equ	4		;punch output
+listf	equ	5		;list output function
+diof	equ	6		;direct i/o, version 2.0
+getiof	equ	7		;get i/o byte
+setiof	equ	8		;set i/o byte
+printf	equ	9		;print string function
+rdconf	equ	10		;read console buffer
+statf	equ	11		;return console status
+versf	equ	12		;get version number
+resetf	equ	13		;system reset
+seldf	equ	14		;select disk function
+openf	equ	15		;open file function
+closef	equ	16		;close file
+serchf	equ	17		;search for file
+serchn	equ	18		;search next
+deletf	equ	19		;delete file
+readf	equ	20		;read next record
+writf	equ	21		;write next record
+makef	equ	22		;make file
+renamf	equ	23		;rename file
+loginf	equ	24		;get login vector
+cdiskf	equ	25		;get current disk number
+setdmf	equ	26		;set dma function
+getalf	equ	27		;get allocation base
+wrprof	equ	28		;write protect disk
+getrof	equ	29		;get r/o vector
+setatf	equ	30		;set file attributes
+getdpf	equ	31		;get disk parameter block
+userf	equ	32		;set/get user code
+rdranf	equ	33		;read random
+wrranf	equ	34		;write random
+filszf	equ	35		;compute file size
+setrcf	equ	36		;set random record position
+rsdrvf	equ	37		;reset drive function
+wrrnzf	equ	40		;write random zero fill
+scbf	equ	49		;set/get SCB
+;
+;       utility functions
+;***********************************************************
+;*                                                         *
+;*       general purpose routines used upon entry          *
+;*                                                         *
+;***********************************************************
+;
+getp1:	;get single byte parameter to register e
+	LD	E,(HL)		;low (addr)
+	INC	HL
+	LD	D,(HL)		;high(addr)
+	EX	DE,HL		;hl = .char
+	LD	E,(HL)		;to register e
+	RET	
+;
+getp2:	;get single word value to DE
+getp2i:	;(equivalent to getp2)
+	CALL	getp1
+	INC	HL
+	LD	D,(HL)		;get high byte as well
+	RET	
+;
+getver:	;get cp/m or mp/m version number
+	PUSH	HL		;save possible data adr
+	LD	C,versf
+	CALL	?bdos
+	POP	HL		;recall data addr
+	RET	
+;
+chkv20:	;check for version 2.0 or greater
+	CALL	getver
+	CP	20
+	ret	nc		;return if > 2.0
+;       error message and stop
+	JP	vererr		;version error
+;
+chkv22:	;check for version 2.2 or greater
+	CALL	getver
+	CP	22h
+	ret	nc		;return if >= 2.2
+vererr:	
+	;version error, report and terminate
+	LD	DE,vermsg
+	LD	C,printf
+	CALL	?bdos		;write message
+	JP	?boot		;and reboot
+vermsg:	DEFB	cr,lf,'Later CP/M or MP/M Version Required$'
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+memptr:	;return pointer to base of free storage
+	LD	HL,(?begin)
+	RET	
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+memsiz:	;return size of free memory in bytes
+	LD	HL,(?bdos+1)	;base of bdos
+	EX	DE,HL		;de = .bdos
+	LD	HL,(?begin)	;beginning of free storage
+	LD	A,E		;low(.bdos)
+	SUB	A,L		;-low(begin)
+	LD	L,A		;back to l
+	LD	A,D		;high(.bdos)
+	SBC	A,H
+	LD	H,A		;hl = mem size remaining
+	RET	
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+memwds:	;return size of free memory in words
+	CALL	memsiz		;hl = size in bytes
+	LD	A,H		;high(size)
+	OR	A		;cy = 0
+	RRA			;cy = ls bit
+	LD	H,A		;back to h
+	LD	A,L		;low(size)
+	RRA			;include ls bit
+	LD	L,A		;back to l
+	RET			;with wds in hl
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+dfcb0:	;return address of default fcb 0
+	LD	HL,?dfcb0
+	RET	
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+dfcb1:	;return address of default fcb 1
+	LD	HL,?dfcb1
+	RET	
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+dbuff:	;return address of default buffer
+	LD	HL,?dbuff
+	RET	
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+reboot:	;system reboot (#0)
+	JP	?boot
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+rdcon:	;read console character (#1)
+	;return character value to stack
+	LD	C,readc
+	JP	chrin		;common code to read char
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+wrcon:	;write console character(#2)
+	;1->char(1)
+	LD	C,writc		;console write function
+	JP	chrout		;to write the character
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+rdrdr:	;read reader character (#3)
+	LD	C,rdrf		;reader function
+chrin:	
+	;common code for character input
+	CALL	?bdos		;value returned to A
+	POP	HL		;return address
+	PUSH	AF		;character to stack
+	INC	sp		;delete flags
+	LD	A,1		;character length is 1
+	JP	(HL)		;back to calling routine
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+wrpun:	;write punch character (#4)
+	;1->char(1)
+	LD	C,punf		;punch output function
+	JP	chrout		;common code to write chr
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+wrlst:	;write list character (#5)
+	;1->char(1)
+	LD	C,listf		;list output function
+chrout:	
+	;common code to write character
+	;1-> character to write
+	CALL	getp1		;output char to register e
+	JP	?bdos		;to write and return
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+coninp:	;perform console input, char returned in stack
+	LD	HL,chrstr	;return address
+	PUSH	HL		;to stack for return
+	LD	HL,(?boot+1)	;base of bios jmp vector
+	LD	DE,2*3		;offset to jmp conin
+	ADD	HL,DE
+	JP	(HL)		;return to chrstr
+;
+chrstr:	;create character string, length 1
+	POP	HL		;recall return address
+	PUSH	AF		;save character
+	INC	sp		;delete psw
+	LD	A,1		;string length is 1
+	JP	(HL)		;return to caller
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+conout:	;direct console output
+	;1->char(1)
+	CALL	getp1		;get parameter
+	LD	C,E		;character to c
+	LD	HL,(?boot+1)	;base of bios jmp
+	LD	DE,3*3		;console output offset
+	ADD	HL,DE		;hl = .jmp conout
+	JP	(HL)		;return through handler
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+rdstat:	;direct console status read
+	LD	HL,rdsret	;read status return
+	PUSH	HL		;return to rdsret
+	LD	HL,(?boot+1)	;base of jmp vector
+	LD	DE,1*3		;offset to .jmp const
+	ADD	HL,DE		;hl = .jmp const
+	JP	(HL)
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+getio:	;get io byte (#8)
+	LD	C,getiof
+	JP	?bdos		;value returned to A
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+setio:	;set i/o byte (#9)
+	;1->i/o byte
+	CALL	getp1		;new i/o byte to E
+	LD	C,setiof
+	JP	?bdos		;return through bdos
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+wrstr:	;write string (#10)
+	;1->addr(string)
+	CALL	getp2		;get parameter value to DE
+	LD	C,printf	;print string function
+	JP	?bdos		;return through bdos
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+rdbuf:	;read console buffer (#10)
+	;1->addr(buff)
+	CALL	getp2i		;DE = .buff
+	LD	C,rdconf	;read console function
+	JP	?bdos		;return through bdos
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+break:	;get console status (#11)
+	LD	C,statf
+	CALL	?bdos		;return through bdos
+;
+rdsret:	;return clean true value
+	OR	A		;zero?
+	ret	z		;return if so
+	LD	A,0ffh		;clean true value
+	RET	
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+vers:	;get version number (#12)
+	LD	C,versf
+	JP	?bdos		;return through bdos
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+reset:	;reset disk system (#13)
+	LD	C,resetf
+	JP	?bdos
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+select:	;select disk (#14)
+	;1->fixed(7) drive number
+	CALL	getp1		;disk number to E
+	LD	C,seldf
+	JP	?bdos		;return through bdos
+;***********************************************************
+;*                                                         *
+;***********************************************************
+open:	;open file (#15)
+	;1-> addr(fcb)
+	CALL	getp2i		;fcb address to de
+	LD	C,openf
+	JP	?bdos		;return through bdos
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+close:	;close file (#16)
+	;1-> addr(fcb)
+	CALL	getp2i		;.fcb to DE
+	LD	C,closef
+	JP	?bdos		;return through bdos
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+sear:	;search for file (#17)
+	;1-> addr(fcb)
+	CALL	getp2i		;.fcb to DE
+	LD	C,serchf
+	JP	?bdos
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+searn:	;search for next (#18)
+	LD	C,serchn	;search next function
+	JP	?bdos		;return through bdos
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+delete:	;delete file (#19)
+	;1-> addr(fcb)
+	CALL	getp2i		;.fcb to DE
+	LD	C,deletf
+	JP	?bdos		;return through bdos
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+rdseq:	;read file sequential mode (#20)
+	;1-> addr(fcb)
+	CALL	getp2i		;.fcb to DE
+	LD	C,readf
+	JP	?bdos		;return through bdos
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+wrseq:	;write file sequential mode (#21)
+	;1-> addr(fcb)
+	CALL	getp2i		;.fcb to DE
+	LD	C,writf
+	JP	?bdos		;return through bdos
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+make:	;create file (#22)
+	;1-> addr(fcb)
+	CALL	getp2i		;.fcb to DE
+	LD	C,makef
+	JP	?bdos		;return through bdos
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+rename:	;rename file (#23)
+	;1-> addr(fcb)
+	CALL	getp2i		;.fcb to DE
+	LD	C,renamf
+	JP	?bdos		;return through bdos
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+logvec:	;return login vector (#24)
+	LD	C,loginf
+	JP	?bdos		;return through BDOS
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+curdsk:	;return current disk number (#25)
+	LD	C,cdiskf
+	JP	?bdos		;return value in A
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+setdma:	;set DMA address (#26)
+	;1-> pointer (dma address)
+	CALL	getp2		;dma address to DE
+	LD	C,setdmf
+	JP	?bdos		;return through bdos
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+allvec:	;return address of allocation vector (#27)
+	LD	C,getalf
+	JP	?bdos		;return through bdos
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+wpdisk:	;write protect disk (#28)
+	CALL	chkv20		;must be 2.0 or greater
+	LD	C,wrprof
+	JP	?bdos
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+rovec:	;return read/only vector (#29)
+	CALL	chkv20		;must be 2.0 or greater
+	LD	C,getrof
+	JP	?bdos		;value returned in HL
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+filatt:	;set file attributes (#30)
+	;1-> addr(fcb)
+	CALL	chkv20		;must be 2.0 or greater
+	CALL	getp2i		;.fcb to DE
+	LD	C,setatf
+	JP	?bdos
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+getdpb:	;get base of current disk parm block (#31)
+	CALL	chkv20		;check for 2.0 or greater
+	LD	C,getdpf
+	JP	?bdos		;addr returned in HL
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+getusr:	;get user code to register A
+	CALL	chkv20		;check for 2.0 or greater
+	LD	E,0ffh		;to get user code
+	LD	C,userf
+	JP	?bdos
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+setusr:	;set user code
+	CALL	chkv20		;check for 2.0 or greater
+	CALL	getp1		;code to E
+	LD	C,userf
+	JP	?bdos
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+rdran:	;read random (#33)
+	;1-> addr(fcb)
+	CALL	chkv20		;check for 2.0 or greater
+	CALL	getp2i		;.fcb to DE
+	LD	C,rdranf
+	JP	?bdos		;return through bdos
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+wrran:	;write random (#34)
+	;1-> addr(fcb)
+	CALL	chkv20		;check for 2.0 or greater
+	CALL	getp2i		;.fcb to DE
+	LD	C,wrranf
+	JP	?bdos		;return through bdos
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+filsiz:	;compute file size (#35)
+	CALL	chkv20		;must be 2.0 or greater
+	CALL	getp2		;.fcb to DE
+	LD	C,filszf
+	JP	?bdos		;return through bdos
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+setrec:	;set random record position (#36)
+	CALL	chkv20		;must be 2.0 or greater
+	CALL	getp2		;.fcb to DE
+	LD	C,setrcf
+	JP	?bdos		;return through bdos
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+resdrv:	;reset drive function (#37)
+	;1->drive vector - bit(16)
+	CALL	chkv22		;must be 2.2 or greater
+	CALL	getp2		;drive reset vector to DE
+	LD	C,rsdrvf
+	JP	?bdos		;return through bdos
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+wrranz:	;write random, zero fill function
+	;1-> addr(fcb)
+	CALL	chkv22		;must be 2.2 or greater
+	CALL	getp2i		;.fcb to DE
+	LD	C,wrrnzf
+	JP	?bdos
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+sgscb:	;set/get SCB byte/word
+	;1-> addr(SCB structure)
+	CALL	getp2
+	LD	C,scbf
+	JP	?bdos
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+	end	
+

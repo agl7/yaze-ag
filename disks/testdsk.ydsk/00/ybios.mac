@@ -1,0 +1,24 @@
+	.Z80
+
+	ENTRY	YBIOS
+
+; PROCEDURE YBIOS(WORD function, data);EXTERNAL;
+; function = Function of the BIOS-call
+; data	= lower byte is data
+
+YBIOS:	POP	HL	; return address
+	POP	DE	; data
+	EX	(SP),HL	; put return address back on stack, <HL> := function no
+	PUSH	AF	; must be saved !!!
+	LD	A,L
+	LD	(func),A; Function --> Yaze-Bios-func
+	HALT		; call yaze-bios over HALT instruction
+			; (System-Call to YAZE-AG)
+
+func:	DB	0	; Yaze-Bios-function
+
+	POP	AF	; restore AF (The Yaze-Bios returns after HALT+2)
+	RET
+
+	END
+

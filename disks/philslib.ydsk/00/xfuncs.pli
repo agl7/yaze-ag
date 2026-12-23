@@ -1,0 +1,214 @@
+XFUNCS:PROC;
+
+DECLARE
+GETLINE			EXTERNAL ENTRY,
+(PUN,RDR,GEN)		FILE,
+(I,J,K,L,M)		FIXED EXTERNAL,
+(LINE,USER)		CHAR(132) VAR EXTERNAL,
+TIME_ON			CHAR(15) EXTERNAL,
+LINE2			CHAR(80) VAR,
+LASTU(20)		CHAR(26) VAR EXTERNAL,
+(DIRLIST(65),TEMP)	CHAR(11) EXTERNAL,		/* DISC DIRECTORY  */
+(FEND,UNDEF)		BIT(1) STATIC INIT ('0'B),	/* FILE END FLAG */
+FNAME			CHAR(12) VAR,			/* A FILE NAME */
+NUMFILES		FIXED EXTERNAL;			/* NUM FILES IN DIR */
+
+%REPLACE		TRUE BY '1'B;
+%REPLACE		FALSE BY '0'B;
+
+IF SUBSTR(LINE,1,1)='H' THEN CALL LISTXF; ELSE
+IF SUBSTR(LINE,1,1)='L' THEN CALL RD_USERS; ELSE
+IF SUBSTR(LINE,1,1)='N' THEN CALL REPORT; ELSE
+IF SUBSTR(LINE,1,1)='C' THEN CALL PRINT_DIR; ELSE
+IF SUBSTR(LINE,1,1)='D' THEN CALL PDL_DIR; ELSE
+IF SUBSTR(LINE,1,1)='U' THEN CALL UPLOAD; ELSE
+
+PUT FILE(PUN) EDIT('Not yet implemented or invalid X option.^M^J')(A);
+
+/*****************************************************************************/
+
+LISTXF:PROC;
+PUT FILE(PUN) EDIT
+('X H      EXTERNAL (NON-MAILBOX) FACILITIES HELP LIST^M^J')(A);
+PUT FILE(PUN) EDIT
+('X L      LAST 20 USERS WITH DATE/TIME^M^J')(A);
+PUT FILE(PUN) EDIT
+('X U      UPLOAD A FILE TO THIS SYSTEM^M^J')(A);
+PUT FILE(PUN) EDIT
+('X D      DOWNLOAD A FILE FROM THIS SYSTEM^M^J')(A);
+PUT FILE(PUN) EDIT
+('X C      CATALOG OF FILES ON DISC^M^J')(A);
+PUT FILE(PUN) EDIT
+('X N      MAILBOX SOFTWARE NOTICE^M^J')(A);
+END LISTXF;
+/*****************************************************************************/
+RD_USERS:PROC;
+PUT FILE(PUN) EDIT('Last 20 users were:^M^J')(A);
+J=1;
+DO I=1 TO 20;
+	IF LENGTH(LASTU(I)) >4 THEN DO;
+		PUT FILE(PUN) EDIT(SUBSTR(LASTU(I),16),' ')(A,A);
+		PUT FILE(PUN) EDIT(SUBSTR(LASTU(I),1,15),'   ')(A,A);
+		J=J+1;
+	END;
+	IF J=4 THEN DO;
+		J=1;
+		PUT FILE(PUN) EDIT('^M^J')(A);
+	END;
+END;
+PUT FILE(PUN) EDIT('^M^J')(A);
+END RD_USERS;
+/*****************************************************************************/
+REPORT:PROC;
+PUT FILE(PUN) EDIT
+('This mailbox software is written in PL1 by G4PHL.^M^J')(A);
+PUT FILE(PUN) EDIT
+('Commercial use is prohibited, but it is otherwise public^M^J')(A);
+PUT FILE(PUN) EDIT
+('domain & may be distributed & copied freely.^M^J')(A);
+PUT FILE(PUN) EDIT
+('It runs on any standard CP/M system using the Pun/Rdr port.^M^J')(A);
+PUT FILE(PUN) EDIT
+('and needs no special configuration at all. (1986)^M^J')(A);
+END REPORT;
+/*****************************************************************************/
+PRINT_DIR:PROC;
+PUT FILE(PUN) EDIT('Files on-line: ',NUMFILES,'^M^J')(A,F(6),A);
+L=0;
+DO J=1 TO NUMFILES;
+	PUT FILE(PUN) EDIT
+	(SUBSTR(DIRLIST(J),1,8) !!'.'!! SUBSTR(DIRLIST(J),9,3) !!
+	'      ')(A);
+	L=L+1;
+	IF L=4 THEN DO;
+  	 	    L=0; PUT FILE(PUN) EDIT('^M^J')(A);
+		    END;
+END;
+PUT FILE(PUN) EDIT('^M^J')(A);
+END PRINT_DIR;
+/*****************************************************************************/
+PDL_DIR:PROC;
+PUT FILE(PUN) EDIT('Files to download: (see INDEX for details)^M^J')(A);
+K=0;
+L=0;
+DO J=1 TO NUMFILES;
+	IF SUBSTR(DIRLIST(J),9,3)='PKT' THEN
+	DO;
+		K=K+1;
+		PUT FILE(PUN) EDIT
+		(K,'=',SUBSTR(DIRLIST(J),1,8) !! '    ')(F(6),A,A);
+		L=L+1;
+		IF L=4 THEN DO;
+  		 	     L=0; PUT FILE(PUN) EDIT('^M^J')(A);
+			    END;
+	END;
+END;
+IF K>0 THEN
+DO;
+	PUT FILE(PUN) EDIT('^M^JNumber required (1 to',K,') or X to exit ?^M^J')
+	(A,F(6),A);
+	CALL GETLINE;
+	IF INDEX(LINE,'*** DISCONN')=0 & VERIFY(LINE,'0123456789')=0 THEN
+	DO;
+		I=BINARY(LINE);
+		M=0;
+		DO J=1 TO NUMFILES WHILE(M^=I);
+		IF SUBSTR(DIRLIST(J),9,3)='PKT' THEN M=M+1;
+		END;
+		J=J-1;
+		FNAME=DIRLIST(J);
+		IF SUBSTR(FNAME,8,1)=' ' THEN
+		FNAME=SUBSTR(FNAME,1,INDEX(FNAME,' ')-1) !! '.PKT';
+		ELSE FNAME=SUBSTR(FNAME,1,8) !! '.PKT';
+		PUT LIST(FNAME,'^M^J');
+		CALL TYPE_FILE(FNAME);
+	END;
+	ELSE IF INDEX(LINE,'*** DISCONN')=0 THEN
+	PUT FILE(PUN) EDIT('Download aborted.^M^J')(A);
+END;
+ELSE PUT FILE(PUN) EDIT('None stored.^M^J')(A);
+END PDL_DIR;
+
+/*****************************************************************************/
+UPLOAD:PROC;
+LINE='';
+DO WHILE(INDEX(LINE,'*** DISCONN')=0 &
+	VERIFY(LINE,'ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890/-=+')^=0;
+	PUT FILE(PUN) EDIT
+  ('Please enter an upload filename of up to 8 letters/numbers only.^M^J')(A);
+	CALL GETLINE;
+END;
+
+IF INDEX(LINE,'*** DISCONN')=0 THEN
+DO;
+	LINE=SUBSTR(LINE,1,8) !! ' ';
+	FNAME=SUBSTR(LINE,1,INDEX(LINE,' ')-1) !! '.PKT';
+
+	UNDEF=FALSE;
+	ON UNDEFINEDFILE(GEN) UNDEF=TRUE;
+	OPEN FILE(GEN) STREAM INPUT TITLE(FNAME);
+
+	IF UNDEF=FALSE THEN
+	PUT FILE(PUN) EDIT
+	('That filename already exists. Upload aborted.^M^J')(A); ELSE
+	DO;
+	CLOSE FILE(GEN);
+	OPEN FILE(GEN) STREAM OUTPUT TITLE(FNAME);
+
+	PUT FILE(PUN) EDIT
+	('Send the file now. End the upload with CONTROL/G (bell)^G^M^J')(A);
+
+	PUT FILE(GEN) EDIT
+	('This file was kindly uploaded by ',USER,' on ',TIME_ON,'^M^J')
+	(A,A,A,A,A);
+
+	DO WHILE (INDEX(LINE,'^G')=0 & INDEX(LINE,'*** DISCONN')=0);
+		CALL GETLINE;
+		PUT FILE(GEN) EDIT(LINE !! '^M^J')(A);
+	END;
+
+	CLOSE FILE(GEN);
+	PUT FILE(PUN) EDIT('Saved to disc as ',FNAME)(A,A);
+	PUT FILE(PUN) EDIT(' & now available on download menu.^M^J')(A);
+	NUMFILES=NUMFILES+1;
+	I=INDEX(FNAME,'.')-1;
+	TEMP='        PKT';
+	DIRLIST(NUMFILES)=SUBSTR(FNAME,1,I) !! SUBSTR(TEMP,I+1);
+	END;
+CLOSE FILE(GEN);
+END;
+END UPLOAD;
+/*****************************************************************************/
+TYPE_FILE:PROC(NAME);
+DCL NAME CHAR(12) VAR;
+
+FEND=FALSE;
+UNDEF=FALSE;
+ON ENDFILE(GEN) FEND=TRUE;
+ON UNDEFINEDFILE(GEN) UNDEF=TRUE;
+
+OPEN FILE(GEN) STREAM INPUT TITLE(NAME);
+
+IF UNDEF=TRUE THEN	DO;
+			 PUT FILE(PUN) EDIT
+			('Cannot find ' !! NAME !! '^M^J')(A);
+			 FEND=TRUE;
+			 UNDEF=FALSE;
+			END;
+ELSE
+
+IF FEND=FALSE THEN GET FILE(GEN) EDIT(LINE2)(A);
+DO WHILE (FEND=FALSE);
+	PUT FILE(PUN) EDIT (LINE2)(A);
+	PUT FILE(PUN) EDIT ('^M^J')(A);
+	GET FILE(GEN) EDIT (LINE2)(A);
+END;
+CLOSE FILE(GEN);
+END TYPE_FILE;
+
+/*****************************************************************************/
+			
+END XFUNCS;
+
+
+

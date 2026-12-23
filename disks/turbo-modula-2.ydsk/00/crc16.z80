@@ -1,0 +1,127 @@
+; This file is an Interface between Turbo-Moddula-2 an the crc16-routines
+; which are defined here in this file
+
+	public	xinitCRC, xmkCRC, xGPCRC16
+
+;------------------------------------------------------------------------
+;
+;	GPCRC16: give back the pointer to crc16
+;
+xGPCRC16:ld	hl,xcrc16	; adr of crc16
+	ex	(sp),hl		; exchange *crc16 with return address
+	jp	(hl)		; ret
+
+;------------------------------------------------------------------------
+;
+;	mkCRC:		make a crc32 and crc16 over source/length
+;	Parameter:	source, length
+;
+xmkCRC:
+	; RST	038H	; for debuging with zsid
+
+	pop	hl	; Return Address
+	pop	bc	; length
+	ex	(sp),hl	; exchange RETURN ADDRESS and SOURCE Address
+			; hl = *source
+
+	ld	a,b
+	or	a,c
+	ret	z	; if length=0 then ret
+
+	ld	a,c
+	or	a,a
+	jr	z,mklp0
+	inc	b	; if c#0 then b++; wegen 256 Byte (100H) Grenze
+mklp0:
+	ld	c,b
+	ld	b,a	; b <--> c, fuer spaeteren djnz-Branch
+
+	call	getcrc	; get crc16 into reg DE
+
+mkloop1:
+
+; firstly calculate crc16 <----------------------------------------------
+
+;;	ex	de,hl	; de = pointer to source, hl = crc16
+;;	add	hl,hl	; c <- msb(hl), shl hl
+;;	ex	de,hl	; de = crc16, hl = *source
+
+	sla	e	; (C <- msb(e), shift left e, lsb(e) <- 0)
+	rl	d	; (C(new) <- msb(d), shift left d, lsb(d) <- C(old) )
+	;
+	;\-----	like ADD DE,DE : c <- msb(de), shl DE, lsb(de) <- 0
+
+	jr	c,mklp1	; if c --> jmp mklp1
+;
+	ld	a,(hl)
+	add	a,e
+	ld	e,a	; e = e + *source
+
+	jr	mkloop2
+;
+mklp1:	ld	a,(hl)
+	add	a,e
+	xor	097h
+	ld	e,a	; e = ( e + *source ) xor 097h
+	ld	a,d
+	xor	0a0h
+	ld	d,a	; d = d xor 0a0h
+
+mkloop2:
+
+; END calculating crc16 <------------------------------------------------
+
+	inc	hl	; ++pointer to bytes which will be calculated
+
+	djnz	mkloop1		; --b, if b#0 -> jp mkloop1
+	dec	c		; --high(ByteCounter)
+	jp	nz,mkloop1	; if c#0 jp mkloop1
+
+	call	savecrc	; save the crc from the 2nd register bank into crc32
+
+	ret
+
+
+;------------------------------------------------------------------------
+;
+;	initcrc inits the crc32 in the 2nd reg bank an use savecrc
+;		to save it in crc32.
+;
+;	comment:only the 2nd register bank is modified
+;
+xinitcrc:
+
+; paranoia setting if someone uses the routine ExitY and an another
+; emulator than YAZE (for example MYZ80) is used. The YAZE-Bios-function 0FFh
+; is identical with the Z80 OP-Code RST 038H. So it is nessasary an valid
+; operation is at 038H.
+
+	ld	de,0	; init crc16 <-- 0000h
+
+;	jr	savcrc2	; <-- use this instead
+
+;------------------------------------------------------------------------
+;	savecrc: save the crc32 in the 2nd reb bank in crc32
+;	putcrc:  put crc32 in the 2nd register bank
+;
+savecrc:
+
+	ld	(xcrc16),de	; save crc16
+
+	ret
+
+;------------------------------------------------------------------------
+getcrc:
+
+	ld	de,(xcrc16)	; DE <-- crc16
+
+	ret
+
+;------------------------------------------------------------------------
+
+xcrc16:	ds	2
+
+;------------------------------------------------------------------------
+
+	end
+

@@ -1,0 +1,165 @@
+TITLE IFdate Version 1.0 (c) by AGL (Andres Gerlich)
+SUBTTL  9.8.1987 4.32 Uhr
+;
+	.z80
+
+; IFNEW
+
+BDOS	equ	5
+PRINTF	equ	9
+CPMLVL	equ	12
+TIMESTMP equ	102
+errorlevel equ	108
+PARSE	equ	152
+DEFFCB	equ	005CH
+DEFBUF	equ	0080H
+cr	equ	13
+lf	equ	10
+TRUE	equ	0
+FALSE	equ	0ff01h
+
+
+;ASEG
+;ORG	100H
+
+start::
+	ld	sp,stack	; Stack Zeiger setzten
+
+	ld	c,CPMLVL	; cp/m Version pruefen
+	call	BDOS
+	ld	a,l		; muss mindestens
+	cp	31h		; 3.1 oder groesser sein
+	jp	c,wdos		; NEIN --> Fehlermeldung
+
+	ld	HL,DEFBUF+1	; DOS Parameterzeile
+	ld	bc,(80h)	;  addrressieren
+	ld	b,0		;   und am ende eine
+	add	hl,bc		;    0 einfuegen
+	ld	(hl),0		;     sicher ist sicher
+
+	call	getft		; Datum/Zeit 1. Datei (Sourcefile)
+	jp	nc,stat01	;  Ueberspringen Fehlermeldung
+
+stat00::	call	..0001		; Fehler beim Lesen des Datums
+	db	'Datei_fehler',cr,lf,'$'
+
+..0001::	pop	de		; Adresse der Nachricht im Stack
+	ld	c,PrintF	;  Zeichenkette ausgeben
+	call	BDOS
+	jp	rcFALSE		; Errorlevel setzen (nicht 0)
+
+stat01::	ld	a,l		; 1. Datei, datum geprueft, HL hat
+	or	h		;  Datum, 0 wenn keines
+	jp	z,rcTRUE	;  damit ist errorlevel 0; Zieldatei
+				;  nicht gefunden
+
+	ld	(srcd),hl	; Datum und Uhrzeit der Zieldatei
+	ld	(srct),de	; fuer spaetere Vergleiche sichern.
+
+stat02::	ld	hl,(scnptr)	; Aktuelle Adresse der Dateinamen
+	ld	a,l		;  pruefen ob fertig.
+	or	h		;  Dann ist was falsch gelaufen
+	jp	z,rcFALSE	; Naechste Zeil nicht ausfuehren
+
+	call	getft		; Datum/Zeit der naechsten Datei
+	jp	c,stat00	;  lesen, falls Fehler... Nachricht
+	ld	a,h		; Eine Datei gefunden ?
+	or	l		;  wenn ja pruefen ob das Datum
+	jr	nz,stat04	;  juenger als das der Zieldatei ist
+	ld	a,cr		; Datei nicht gefunden, Nachricht
+	ld	(DEFFCB+12),a	;  mit dem Dateinamen erzeugen
+	ld	a,lf		;   und ausgeben
+	ld	(DEFFCB+13),a
+	ld	a,'$'
+	ld	(DEFFCB+14),a
+	call	..0002
+	db	'Datei nicht gefunden:: $'
+..0002::	pop	de
+	ld	c,printf
+	call	BDOS
+	ld	de,DEFFCB+1	; Dateinamen ausgeben
+	ld	c,9		;  wurde weiter oben vorbereitet
+	call	BDOS
+	jp	rcFALSE		; Nicht weiter, errorlevel FALSE
+				;  setzen
+stat04::	ld	bc,(srcd)	; HL/DE hat Datum/Zeit der abh. Datei.
+	and	a		;  Pruefen ob Datei juenger als
+	sbc	hl,bc		;   Zieldatei
+	jr	z,stat05	;  Falls Datum gleich, weitersuchen
+	jp	nc,rcTRUE	;   Falls Abh. Datei juenger, fertig
+	jp	stat02		;    sonst weitersuchen
+stat05::	ex	de,hl		; Datum ist gleich der aelter, Ziet
+	ld	bc,(srct)	;  vergleichen.  Genau wie mit
+	and	a		;   dem Datum
+	sbc	hl,bc
+	jp	z,stat02	; DATUM/UHRZEIT sind gleich, weitersuchen
+	jp	nc,rcTRUE	;  Abh. Datei ist juenger als Zieldatei
+	jp	stat02		;   weitersuchen mit naechster Datei
+
+getft::				; Datum/Uhrzeit fuer eine Datie in HL/DE
+	ld	de,pfcb		; restaurieren
+	ld	c,PARSE		; Erst mal FCB erzeugen mit PARSE
+	call	BDOS
+	inc	hl		; Falls HL FFFF enthaelt, dann war's kein
+	ld	a,l		;  besonders guter Dateiname
+	or	h		;   In diesem Fall Carry setzten udn return
+	scf	
+	ret	z
+	dec	hl		; HL wieder berichtigen (Zeigt hinter den
+	ld	(scnptr),hl	;  Namen), und speichern.
+
+	ld	DE,DEFFCB	; Datum/Zeit fuer diese Datei lesen
+	ld	c,TIMESTMP
+	call	BDOS
+	inc	a		; Falls A FF ist, dann existiert die Datei
+	ld	hl,0		;  nicht. HL auf 0 setzten und RET wenn
+	ret	z		;   nichts gefunden.
+
+	ld	hl,(DEFFCB+24)	; Datum und
+	ld	de,(DEFFCB+26)	;  Uhrzeit aus dem fcb holen und
+	ld	a,e		;   in HL/DE ablegen.
+	ld	e,d		; Jetzt noch Minuten und Stunden austauschen
+	ld	d,a		;  damit man si eichfacher vergleichen
+	xor	a		;   kann. Carry loeschen
+	ret			; und return.
+
+
+
+rcTRUE::
+	call	rcT
+	defb	'errorlevel = TRUE',13,10,'$'
+rcT::	pop	de
+	ld	c,printf
+	call	BDOS
+	ld	de,TRUE		; errorlevel = 0  (TRUE)
+	jr	return
+
+rcFALSE::
+	call	rcF
+	defb	'errorlevel = FALSE',13,10,'$'
+rcF::	pop	de
+	ld	c,printf
+	call	BDOS
+	ld	de,FALSE	; errorlevel = ff00 (FALSE)
+
+return::	ld	c,errorlevel
+	call	BDOS
+	jp	0		; und zurueck
+
+wdos::	call	..0003
+	defb	'CP/M Version ist nicht 3.1 oder groesser  --> $'
+..0003::	pop	de
+	ld	c,printf
+	call	BDOS
+	jp	rcFALSE
+;
+srcd::	dw	0
+srct::	dw	0
+
+scnptr	equ	$		; Filenamescnpointer
+pfcb::	dw	81h
+	dw	5ch
+
+stack	equ	$+128
+	end
+

@@ -1,0 +1,86 @@
+
+Philslib	Control/realtime programming aids		P.T.G. 1985
+--------	---------------------------------		-----------
+
+Use %INCLUDE 'PHILSLIB.DCL' to ensure correct declarations for philslib calls.
+
+Functions supported:
+
+Name		example				PL/I link
+----		-------				---------
+
+DELAY		call delay(1-255);		entry fixed 7/15
+		For inserting delays of 1 to 255 seconds into a PL/I program
+		This is quite accurate, & can be used for clocks etc providing
+		that processing time is very short, eg call delay(60) = 1 min.
+
+PEEK		c=peek(address);		entry fixed returns fixed 7/15
+		To inspect memory contents, as in BASIC
+
+
+POKE		call poke(address,data);	entry fixed, fixed
+		To modify memory contents, as in BASIC
+
+
+INP		c=inp(port);			entry fixed returns fixed 7/15
+		Reads a byte from the specified input port, as in BASIC
+
+
+OUTP		call outp(port,data);		entry fixed, fixed
+		Outputs a byte to the specified output port, as in BASIC
+
+
+GRDR		c=grdr();			entry returns char(1)
+		Returns one character from the reader port
+
+WRPUN		call wrpun(char);		entry char(1) or fixed 7
+		Sends one character to the punch device  [PUN:]
+
+
+WRLIST		call wrlist(char);		entry char(1) or fixed 7
+		Sends one character to the list device  [LST:] 
+
+
+PORT5		call port5('String');		entry char(80) var
+		Simulates a 5th serial port on pin 8 of the port 1 socket.
+		must be initialised to 300, 1200, or 4800 baud using SETUP.
+		String can include ^M and ^J for Carriage ret / line feed.
+
+SETUP		call setup(1200);		entry fixed 15
+		Used to initialise the 5th serial port speed etc.
+		Valid speeds are 300, 1200, and 4800.
+
+DIR		array_element= dir('A');	entry char(1) returns char(11)
+		Returns file names one at a time until all have been read,
+		then the dummy filename returned is '%%%%%%%%%%%'.		
+		Read all 64 entries (or 128) into a PLI array using:-
+
+		Declare dirlist(65) char 11;
+		Do I=1 to 65 while(dirlist(i) ^= '%%%%%%%%%%%');
+		  dirlist(i)=dir(A);
+		end;
+		number_of_files=I-1;
+
+		Drive identifier can be 'A' to 'P' or '@' for default drive.
+
+
+DELETE		call delete('@????????BAK');	entry char(12)
+		Filename must be a full char(12), ie no dot. Short names to be
+		padded with trailing spaces ie 'TED     COM'. The first letter
+		is the drive name, ie 'A' to 'P' or '@' for default drive.
+
+TERM		call term();			entry
+		Used to allow a modem on port 3 to communicate character
+		by character with a computer interface on port 4 (pun/rdr).
+		All characters are passed except the terminator which can be
+		either control/C or ESC (ape).
+
+
+GECO		c=geco();			entry returns char(1)
+		Get a character from the RDR port and echo to both PUN and CON.
+		Used for supporting a full duplex terminal on the pun/rdr port.
+
+* * *   See program called DEMO.PLI for sample calls to PHILSLIB.REL   * * *
+
+
+

@@ -1,0 +1,5 @@
+rmac MCD80D
+rmac PLIDIO
+rmac PLIBIOS3
+pli initdir
+link initdir=mcd80d,initdir,plidio,plibios3[a]

@@ -1,0 +1,24 @@
+	title	'Transfer control to the yaze system monitor'
+; Only expect this command to work when running under Yet Another Z80
+; Emulator (yaze).  It will halt a real Z80.
+	.z80
+
+	maclib	yazebios
+
+	aseg
+	org	100h
+
+gomon:	halt		;  stop normal emulation
+	db	y_printmmu
+	nop
+
+;	ret
+
+	ld	de,0ffffh ; all drives 
+	ld	c,37	 ;  reset drives in case of mount/dismount etc.
+	call	5	 ;  bdos call
+
+	jp	0	 ;  reboot
+
+	end
+

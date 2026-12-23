@@ -1,0 +1,15 @@
+3DATE v3.1.1                                             John Elliott, 7-3-2001
+===============================================================================
+
+  3DATE is a drop-in replacement for the CP/M Plus DATE utility. It has the
+following features:
+
+* Program is 3k in size; original CP/M DIR is 4k.
+* Fully year 2000 compliant.
+* Dates can be entered and displayed in US (mm/dd/yyyy), UK (dd/mm/yyyy) or 
+ ISO (yyyy-mm-dd) formats. To select entry format, use 3SETDEF (or 
+ SETDEF.COM from the CP/M Plus Year 2000 fix). 
+
+Operation is exactly the same as for DATE.COM.
+
+

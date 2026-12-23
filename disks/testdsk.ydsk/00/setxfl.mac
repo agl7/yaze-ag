@@ -1,0 +1,59 @@
+	.Z80
+
+;-----------------------------------------------------------------------------
+; Set file length byte counter for YREAD.
+;
+; This module sets the file length byte for a file.
+;
+; When a local file is opened for writing, set a 1-byte counter to zero.
+; For every byte written to the file, decrement the counter.  Underflow
+; will happen and can be ignored.
+;
+; After closing the file call FLSAVE passing the address of the file's FCB
+; and the content of the counter.
+;
+;	SetXFL(fcb,flbyte);
+;
+; This function only works on CP/M 3 and has no effect on CP/M 2.x.
+;
+; Jon Saxton
+; April 2014
+;-----------------------------------------------------------------------------
+
+	entry	SetXFL
+bdos	equ	 5
+
+cpmver	equ	12
+setattr	equ	30
+
+; FCB offsets
+f5	equ	6
+cr	equ	32
+
+	cseg
+;-----------------------------------------------------------------------------
+
+SetXFL:
+	pop	ix		; Return address to IX
+	pop	bc		; Byte counter to BC
+	ex	(sp),ix		; Return address back on stack,
+				; Get FCB address to IX
+	push	bc		; Save counter
+	ld	c,cpmver	; Get CP/M version
+	call	bdos
+	pop	bc		; Retrieve counter and align stack
+	cp	30h		; Check for CP/M Plus (3.x)
+	ret	c		; Exit if not version 3.x
+
+	set	7,(ix+f5)	; Signal byte count update
+	ld	a,c		; Counter representing unused bytes
+	and	7Fh		;  in final sector
+	ld	(ix+cr),a	; Set FCB byte counter
+	push	ix		; FCB address to DE
+	pop	de
+	ld	c,setattr	; Set counter in directory entry
+	call	bdos
+	ret
+
+	end
+

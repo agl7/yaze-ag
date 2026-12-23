@@ -1,0 +1,17 @@
+cp u:disks/mmu-utils.ydsk/00/crccpm.com 0:crccpm.com
+cp u:disks/mmu-utils.ydsk/00/mmucpm3.com 0:mmucpm3.com
+cp u:disks/mmu-utils.ydsk/00/mmuprint.com 0:mmuprint.com
+cp u:disks/mmu-utils.ydsk/00/mmuset.com 0:mmuset.com
+cp u:disks/mmu-utils.ydsk/00/mmutest.com 0:mmutest.com
+cp u:disks/mmu-utils.ydsk/00/mmutsel.com 0:mmutsel.com
+cp u:disks/mmu-utils.ydsk/00/unload.com 0:unload.com
+cp u:disks/mmu-utils.ydsk/00/0-readme.1st 0:0-readme.1st
+cp u:disks/mmu-utils.ydsk/00/crccpm.mod 0:crccpm.mod
+cp u:disks/mmu-utils.ydsk/00/crcklist.crc 0:crcklist.crc
+cp u:disks/mmu-utils.ydsk/00/misc.pma 0:misc.pma
+cp u:disks/mmu-utils.ydsk/00/mmucpm3.z80 0:mmucpm3.z80
+cp u:disks/mmu-utils.ydsk/00/mmuprint.z80 0:mmuprint.z80
+cp u:disks/mmu-utils.ydsk/00/mmuset.z80 0:mmuset.z80
+cp u:disks/mmu-utils.ydsk/00/mmutest.z80 0:mmutest.z80
+cp u:disks/mmu-utils.ydsk/00/mmutsel.z80 0:mmutsel.z80
+cp u:disks/mmu-utils.ydsk/00/yazebios.lib 0:yazebios.lib

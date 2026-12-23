@@ -1,0 +1,310 @@
+RIO:PROC  OPTIONS(MAIN);
+
+PUT SKIP(2) LIST
+('PACKET RADIO MAIL-BOX SYSTEM for TNC-2.');
+
+DECLARE
+OUTP			ENTRY (FIXED,FIXED),
+DELAY			ENTRY (FIXED),
+(PUN,RDR,IO)		FILE,
+(STREAM,USERLIST)	FILE,
+(KEYNUM,MAXKEY)		FIXED EXTERNAL,
+(I,J,K,L,ERR)		FIXED EXTERNAL,
+(LINE,LINE2,USER)	CHAR(132) VAR EXTERNAL,
+(LINK,C1)		CHAR(1) VAR EXTERNAL STATIC INIT('-'),
+LASTU(20)		CHAR(26) VAR EXTERNAL,
+NUMFILES		FIXED EXTERNAL,
+DIRLIST(65)		CHAR(11) EXTERNAL,
+TIME_ON			CHAR(15) EXTERNAL STATIC INIT('* No time set *'),
+FREQS			CHAR(7) STATIC INIT ('144.650'), /* NEXT FREQ */
+UPPER			CHAR(26) STATIC INIT('ABCDEFGHIJKLMNOPQRSTUVWXYZ'),
+LOWER			CHAR(26) STATIC INIT('abcdefghijklmnopqrstuvwxyz'),
+
+1 RECORD,
+ 2 TO		CHAR(10) VAR,
+ 2 FROM		CHAR(10) VAR,
+ 2 MSG(4)	CHAR(82) VAR,			/* 4 * 80 CHAR MSG */
+ 2 POR		CHAR(1),			/* PRIVATE OR OPEN */
+ 2 DEL		CHAR(1),			/* DELETED OR NOT  */
+ 2 RCD		CHAR(1),			/* RECEIVED OR NOT */
+ 2 DTIME	CHAR(15);
+
+/* START BY DEFINING I/O ERROR TRAPS */
+DCL
+?OVLAY	ENTRY(CHAR(10),FIXED(1)),
+DUMMY	ENTRY(CHAR(15));
+
+CALL ?OVLAY('INIT',0);
+CALL DUMMY('OVERLAY 1');			/* DO INITIALISATION OVERLAY*/
+
+ON ENDFILE(RDR) BEGIN;			/* IGNORE ^Z */
+		LINE='';
+		END;
+
+DO WHILE ('1'B);				/* MAIN PROGRAM LOOP */
+	PUT SKIP LIST('Monitoring...^M^J');
+	ERR=0;					/* LOOP UNTIL HARD RESET */
+	IF LINK='S' THEN CALL LOGON;		/* WAIT FOR USER */
+	ELSE CALL CLOGON;
+	OPEN FILE(IO) DIRECT UPDATE ENV(F(384));
+	PUT SKIP LIST('Message file is open.^M^J');
+	READ FILE(IO) INTO (RECORD) KEY(0);	/* GET NEXT FREE RECORD */
+	MAXKEY=BINARY(MSG(1));			/* EXCEED= KEY ERROR */
+	PUT FILE(PUN) EDIT
+	('G4PHL BBS on 144.650 & 144.675 Mhz.^M^V^J')(A);
+	CALL SAYHI;
+	PUT FILE(PUN) EDIT
+	('Checking for any mail...^M^V^J')(A);
+	PUT FILE (PUN) EDIT
+	('<p=personal, o=open>  PLEASE WAIT...^M^J')(A);
+	CALL CHECKMAIL;	
+	PUT FILE(PUN) EDIT('Last message was number',MAXKEY-1,'^M^V^J')
+	(A,F(6),A);
+	LINE='';
+
+	DO WHILE(SUBSTR(LINE,1,10)^='*** DISCON');
+		CALL GETCOM;
+		IF LINE='* BAD *' !
+		(C1='R' ! C1='U' ! C1='K') & VERIFY(LINE,'0123456789')^=0
+		THEN PUT FILE(PUN) EDIT('BAD SYNTAX^M^V^J')(A);
+		ELSE
+		IF C1='H' THEN CALL HELP; ELSE
+		IF C1='F' ! C1='R' ! C1='K' ! C1='S' ! C1='P' ! C1='U' THEN DO;
+			CALL ?OVLAY('MSGCMDS',0);
+			CALL DUMMY('OVERLAY 3');
+			END;
+		ELSE
+		IF C1='M' THEN CALL WAITING; ELSE
+		IF C1='Q' THEN CALL QSY; ELSE
+		IF C1='X' THEN	DO;
+				CALL ?OVLAY('XFUNCS',0);
+				CALL DUMMY('OVERLAY 2');
+				END;
+               			ELSE IF SUBSTR(LINE,1,10)^='*** DISCON' THEN
+		PUT FILE(PUN) EDIT(C1,' is not a valid command.^M^V^J')(A,A);
+	END;
+	CLOSE FILE(IO);
+	OPEN FILE(IO) DIRECT UPDATE ENV(F(384));/* OPERATOR MAY HIT R/S SO */
+	READ FILE(IO) INTO (RECORD) KEY(0);	/* ENSURE ACTUALLY CLOSED */
+	CLOSE FILE(IO);				/* ON DISC... */
+	PUT SKIP LIST(USER,'Disconnected. File closed.^M^J');
+	CALL UPDATE;
+END;
+/*****************************************************************************/
+
+UPDATE:PROC;
+OPEN FILE(USERLIST) STREAM OUTPUT;
+PUT SKIP LIST('Updating user list...^M');
+DO I=19 TO 1 BY -1;
+	LASTU(I+1)=LASTU(I);			/* MOVE DOWN */
+END;
+LASTU(1)=TIME_ON !! USER;			/* CHARS 1 - 15 IS TIME */
+DO I=1 TO 20;
+	PUT FILE(USERLIST) EDIT(LASTU(I),'^M^J')(A,A);
+END;
+CLOSE FILE(USERLIST);
+PUT LIST('User list updated.      ^M^J');
+END UPDATE;
+/*****************************************************************************/
+
+GETLINE:PROC EXTERNAL;	/* READ CHARACTERS INTO 'LINE' FROM RS232 PORT */
+LINE='*** CONNECT REQUEST';		/* LOOP UNTIL NOT *** CON REQ */
+
+/* IGNORE RE-CONNECTS, CATCH CONNECT REQUESTS */
+
+DO WHILE (SUBSTR(LINE,1,19)='*** CONNECT REQUEST' ! LINE='^J');
+	DO L=1 TO 10000; END;			/* SLIGHT PAUSE */
+	PUT FILE(PUN) EDIT('^Q^Q^Q^Q')(A);	/* X-ON FOR THIS LINE */
+	GET FILE(RDR) EDIT(LINE)(A);
+	PUT FILE(PUN) EDIT('^S')(A);	 	/* X-OFF FOR NOW */
+	LINE=TRANSLATE(LINE,UPPER,LOWER);
+
+	DO L=1 TO LENGTH(LINE);			/* REMOVE ANY NULLS */
+		IF SUBSTR(LINE,1,1)='^@' THEN LINE=SUBSTR(LINE,2);
+	END;
+	IF SUBSTR(LINE,1,19)='*** CONNECT REQUEST' THEN PUT FILE(PUN) EDIT
+	('Connect request received from ',SUBSTR(LINE,21),'^M^J')(A,A,A);
+END;
+
+IF LENGTH(LINE)>0 & LINK='S' THEN PUT LIST(LINE,'^M^J'); ELSE PUT LIST('|^M');
+IF SUBSTR(LINE,1,15)='*** RETRY COUNT' THEN LINE='*** DISCONNECTED';
+L=INDEX(LINE,'^J');
+IF L>0 THEN SUBSTR(LINE,L,1)='';		/* REMOVE L/F */
+END GETLINE;
+/*****************************************************************************/
+
+GETCOM:PROC;
+C1='';
+PUT FILE(PUN) EDIT				/* just command for univ */
+(USER,' de G4PHL. Command: (H for help.)^M^J')(A,A);
+LINE='*** CONNECTED TO';
+DO WHILE (SUBSTR(LINE,1,16)='*** CONNECTED TO');
+	CALL GETLINE;				/* IGNORE RECONNECTS */
+END;
+IF (INDEX(LINE,'*** DISCON')=0 & LENGTH(LINE) >0)
+THEN DO;
+	C1=SUBSTR(LINE,1,1);
+	IF (SUBSTR(LINE,2,1)^=' ' & (C1^='H' & C1^='M')) THEN
+		DO;
+		LINE=('* BAD *');
+		ERR=ERR+1;
+		IF ERR>4 THEN CALL REJECT;
+		END;
+
+	ELSE	DO;
+		LINE=SUBSTR(LINE,3,10);
+		ERR=0;
+		END;
+END;
+END GETCOM;
+/*****************************************************************************/
+
+LOGON:PROC;
+LINE=('');
+DO WHILE (SUBSTR(LINE,1,17)^='*** CONNECTED TO ');
+	CALL GETLINE;
+END;
+J=INDEX(LINE,'VIA');				/* CHECK FOR DIGIPEAT */
+
+IF J>0 THEN	DO;
+		 J=J-19;
+		 USER=SUBSTR(LINE,18,J);
+		END;
+ELSE USER=SUBSTR(LINE,18);
+
+J=INDEX(LINE,'[');
+IF J=0 THEN TIME_ON='- No time set -'; ELSE
+DO;
+	J=J+1;
+	TIME_ON=SUBSTR(LINE,J,15);
+	USER=SUBSTR(USER,1,J-20);		/* STRIP TIME BIT */
+END;
+
+PUT SKIP LIST('Mail-Box in use by ',USER,'.^M^J');
+J=INDEX(USER,'-');
+IF J>0 THEN USER=SUBSTR(USER,1,J-1);
+END LOGON;
+/*****************************************************************************/
+
+CLOGON:PROC;
+PUT SKIP LIST('USER ? ');
+GET EDIT (USER)(A);
+PUT SKIP LIST('DATE/TIME DD-MM-YY__HH:MM^MDATE/TIME ');
+GET EDIT(TIME_ON)(A);
+IF TIME_ON='' THEN TIME_ON='- No time set -';
+END CLOGON;
+/*
+MHEARD:PROC;
+LINE2=SUBSTR(LINE,1,9);
+J=INDEX(LINE,1,'>');
+IF J>0 THEN DO;
+	LINE2=SUBSTR(LINE2,1,J-1);
+	DO I=1 TO 20;
+		IF LASTU(I)=LINE2 THEN J=0;
+	END;
+END;
+END MHEARD;
+*/
+REJECT:PROC;					/* REJECT MULTIPLE ERRORS */
+PUT FILE(PUN) EDIT('Continual user errors. ',USER,' disconnected.^M^J')(A,A,A);
+DO I=1 TO 30000; END;				/* SLIGHT PAUSE */
+LINE=('*** DISCONNECTED');
+C1='';
+PUT FILE(PUN) EDIT('^C^C^C')(A);
+DO I=1 TO 30000; END;				/* SLIGHT PAUSE */
+PUT FILE(PUN) EDIT('D^M')(A);
+PUT SKIP LIST('Continual user errors.',USER,'disconnected.^M^J');
+ERR=0;
+END REJECT;
+/*****************************************************************************/
+
+CHECKMAIL:PROC;
+J=0;
+DO KEYNUM=1 TO MAXKEY-1;
+	READ FILE(IO) INTO (RECORD) KEY(KEYNUM);
+	IF DEL^='D' & ((INDEX(TO,USER) >0 & RCD^='R') ! TO='SYS')
+	THEN DO;
+		PUT FILE(PUN) EDIT (KEYNUM)(F(6));
+		IF POR='O' THEN PUT FILE(PUN) EDIT ('(o)')(A);
+		IF POR='P' THEN PUT FILE(PUN) EDIT ('(p)')(A);
+		J=1;					/* FLAG AS FOUND */
+	END;
+END;
+IF J=0 THEN PUT FILE(PUN) EDIT
+('Sorry no mail since your last call.^M^V^J')(A);
+ELSE PUT FILE(PUN) EDIT
+('.^M^V^JThese are your message numbers.         (use R command).^M^V^J')(A);
+END CHECKMAIL;
+/*****************************************************************************/
+WAITING:PROC;
+PUT FILE (PUN) EDIT
+('Checking for any outstanding mail...^M^V^J')(A);
+PUT FILE (PUN) EDIT
+('PLEASE WAIT...^M^J')(A);
+J=0;
+DO KEYNUM=1 TO MAXKEY-1;
+	READ FILE(IO) INTO (RECORD) KEY(KEYNUM);
+	IF ((DEL^='D' & RCD^='R') ! TO='SYS')
+	THEN DO;
+		PUT FILE(PUN) EDIT
+		(KEYNUM,' To ',TO, ' From ',FROM)(F(6),A,A,A,A);
+		IF POR='O' THEN PUT FILE(PUN) EDIT (' (open)^M^V^J')(A);
+		IF POR='P' THEN PUT FILE(PUN) EDIT (' (personnal)^M^V^J')(A);
+		J=1;					/* FLAG AS FOUND */
+	END;
+END;
+IF J=0 THEN PUT FILE(PUN) EDIT
+('No outstanding mail at the moment.^M^V^J')(A);
+ELSE PUT FILE(PUN) EDIT
+('.^M^V^JThese have not yet been collected.      (R command).^M^V^J')(A);
+END WAITING;
+/*****************************************************************************/
+SAYHI:PROC;
+IF SUBSTR(TIME_ON,11,2) <'12' THEN LINE2='morning';
+ELSE IF SUBSTR(TIME_ON,11,2) <'18' THEN LINE2='afternoon';
+ELSE LINE2='evening';
+PUT FILE (PUN) EDIT('Good ',LINE2,' ')(A,A,A);
+I=0; ON ENDFILE(USERLIST) I=1;
+OPEN FILE (USERLIST) STREAM INPUT TITLE('NAMES.DAT');
+DO WHILE(I=0);
+	GET FILE(USERLIST) EDIT(LINE)(A);
+	IF SUBSTR(LINE,1,LENGTH(USER)) =USER THEN DO;
+		J=INDEX(LINE,'=');
+		PUT FILE(PUN) EDIT(SUBSTR(LINE,J+1),'^M^V^J')(A,A);
+		END;
+END;
+CLOSE FILE(USERLIST);
+END SAYHI;	
+/*****************************************************************************/
+QSY:PROC;
+PUT FILE(PUN) EDIT('Pse return to prefered freq (144.675) when done.^M^V^J')(A);
+PUT FILE(PUN) EDIT('Mailbox QSY-ing to ')(A);
+PUT FILE(PUN) EDIT(FREQS,' please follow IMMEDIATELY^M^V^J')(A,A);
+PUT FILE(PUN) EDIT('& wait for the prompt.^M^J')(A);
+IF FREQS='144.675' THEN FREQS='144.650';		/* SWAP FREQUENCY  */
+ELSE FREQS='144.675';
+
+CALL DELAY(200);					/* TIME FOR ACK     */
+CALL OUTP(7,5);						/* SIO REG 5        */
+IF FREQS='144.650' THEN CALL OUTP(7,234);		/* TO .675, DTR ON  */
+ELSE CALL OUTP(7,106);					/* TO .650, DTR OFF */
+END QSY;
+/*****************************************************************************/
+HELP:PROC;
+PUT FILE(PUN) EDIT('Command format is <LETTER/SPACE/PARAMETER>^M^V^J')(A);
+PUT FILE(PUN) EDIT('S CALLSIGN    SEND A MESSAGE TO (CALLSIGN)^M^V^J')(A);
+PUT FILE(PUN) EDIT('P CALLSIGN    SEND PERSONAL MESSAGE TO (CALLSIGN)^M^V^J')(A);
+PUT FILE(PUN) EDIT('R 123         READ MESSAGE (123)^M^V^J')(A);
+PUT FILE(PUN) EDIT('K 123         KILL MESSAGE (123)^M^V^J')(A);
+PUT FILE(PUN) EDIT('U 123         UN-KILL MESSAGE (123)^M^V^J')(A);
+PUT FILE(PUN) EDIT('F STRING      LIST MESSAGES CONTAINING (STRING)^M^V^J')(A);
+PUT FILE(PUN) EDIT('M             LIST OUTSTANDING MAIL^M^V^J')(A);
+PUT FILE(PUN) EDIT('Q M           QSY THE MAILBOX TO ',FREQS,'^M^V^J')(A,A,A);
+PUT FILE(PUN) EDIT('X H           EXTERNAL (NON-MAILBOX) HELP LIST^M^J')(A);
+
+END HELP;
+/*****************************************************************************/
+
+END RIO;
+
+

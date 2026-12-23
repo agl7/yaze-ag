@@ -1,0 +1,71 @@
+Z3C:PROC OPTIONS (MAIN);
+DCL
+
+NAME		CHAR(12),
+ZEN		FILE,
+CPM		FILE,
+(POS,I,J)	FIXED STATIC INIT (0),
+LINE(500)	CHAR(80) VAR;
+
+PUT LIST(ASCII(26),'Connect serial port of other computer to the RDR:');
+PUT LIST(' port of this computer.');
+PUT SKIP(2);
+
+PUT LIST('GEN80 source file name (full) ----> ');
+GET LIST(NAME);
+
+OPEN FILE(ZEN) STREAM INPUT TITLE ('$RDR');
+OPEN FILE(CPM) STREAM OUTPUT TITLE(NAME);
+
+DO WHILE (SUBSTR(LINE(J),10,3)^=('END'));
+	PUT EDIT (J)(SKIP,F(3));
+	J=J+1;
+ 	READ FILE(ZEN) INTO (LINE(J));
+END;
+	
+
+DO I=1 TO J;
+
+	POS=INDEX(LINE(I),'DB "');
+	IF POS ^=0 THEN					/* DEFM NOT DB   */
+	LINE(I)=SUBSTR(LINE(I),1,POS) !! ('EFM') !!SUBSTR(LINE(I),POS+2);
+
+	POS=INDEX(LINE(I),'DB"');
+	IF POS ^=0 THEN					/* DEFM NOT DB   */
+	LINE(I)=SUBSTR(LINE(I),1,POS) !! ('EFM ') !!SUBSTR(LINE(I),POS+2);
+ 
+	POS=INDEX(LINE(I),'DB ');
+	IF POS ^=0 THEN					/* DEFB NOT DB   */
+	LINE(I)=SUBSTR(LINE(I),1,POS) !! ('EF') !!SUBSTR(LINE(I),POS+1);
+
+	POS=INDEX(LINE(I),'AF,AF');
+	IF POS ^=0 THEN
+	LINE(I)=SUBSTR(LINE(I),1,POS+4) !! ('''') !!SUBSTR(LINE(I),POS+5);
+
+	LINE(I)=SUBSTR(LINE(I),6);		/* REMOVE NUMBER */
+	PUT LIST(LINE(I));			/* DISPLAY LINE  */
+	POS=INDEX(LINE(I),':');
+	IF POS^=0 THEN 
+
+		DO; 				/* COLON - MUST BE A LABLE */
+			PUT FILE(CPM) EDIT (SUBSTR(LINE(I),1,POS))(A);
+			PUT FILE(CPM) EDIT (ASCII(9))(A(1));
+			LINE(I)=SUBSTR(LINE(I),POS+1);
+			PUT FILE(CPM) EDIT (LINE(I))(A);
+
+		END;
+
+	ELSE IF SUBSTR(LINE(I),5,4)^=('LOAD') &
+		SUBSTR(LINE(I),5,4)^=('EXEC') THEN 
+
+		DO;
+			PUT FILE(CPM) EDIT (ASCII(9))(A(1));
+			PUT FILE(CPM) EDIT (SUBSTR(LINE(I),5))(A);
+		END;
+
+END;
+
+PUT SKIP LIST('Done.');
+END Z3C;
+
+

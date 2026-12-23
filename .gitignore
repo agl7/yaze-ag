@@ -1,0 +1,13 @@
+# Object files
+*.o
+
+# .ydsk files
+*.ydsk
+
+# Programme
+cdm
+yaze_bin
+keytest
+crc32
+yaze
+yaze.sh

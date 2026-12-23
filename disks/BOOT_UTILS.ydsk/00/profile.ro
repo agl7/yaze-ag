@@ -1,0 +1,45 @@
+a:pause
+;
+a:3setdef *,c,a,b [temporary=C:,iso,order=(sub,com)]
+;
+pause
+;
+; The following ydsk-files can be mounted by deleting the ';' at the begin of
+; the line before the sys command. To editing the file use "ws profile.sub".
+;
+sys mount -r d disksort ; source of the Disksort program (DIR)
+sys mount -r e disksort.ydsk           ; submit examples to compile Disksort
+sys mount -r f zinc.ydsk               ; CP/M Utilities of the ZINC projekt
+sys mount -r g test-utils-1.10.ydsk    ; Testutilities with ZEXALL.COM
+sys mount -r h hi-c-z280-compiler.ydsk ; Hitech Z80/Z280 C-Compiler
+sys mount -r i unixlike.ydsk           : Unixlike utilites for CP/M
+sys mount -r j mmu-utils.ydsk          ; testprograms when I develope the MMU
+sys mount -r k kermit_szrz.ydsk        ; comunication programm for serial line
+sys mount -r l spl.ydsk                ; programming language "SPL"
+sys mount -r m turbo-modula-2.ydsk     ; Borlands Turbo-Modula-2 environment
+sys mount -r n testdsk.ydsk            ; Testdisk
+sys mount -r o zsm4-source.ydsk	; Source of ZSM4 V4.4 Macro Assembler (GPLv2)
+sys mount -r p bios3-zsm4.ydsk	 ; sources CP/M 3.1 BIOS for assemble with ZSM4
+;
+pause
+;
+set D: [RO]
+set E: [RO]
+set F: [RO]
+set G: [RO]
+set H: [RO]
+set I: [RO]
+set J: [RO]
+set K: [RO]
+set L: [RO]
+set M: [RO]
+set N: [RO]
+set O: [RO]
+set P: [RO]
+;
+; change to drive C:
+C:
+;
+pause
+type a:info.txt [Page]
+; END of profile.sub

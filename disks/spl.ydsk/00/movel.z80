@@ -1,0 +1,28 @@
+.comment #
+
+DEFINITION MODULE Z80Stuff;
+
+FROM SYSTEM IMPORT ADDRESS;
+
+PROCEDURE MoveL(source, dest : ADDRESS; l : CARDINAL);
+
+END Z80Stuff.
+
+;#
+
+	.Z80
+
+	PUBLIC	MOVEL
+
+MOVEL:	POP	HL	;RETURN ADDRESS
+	POP	BC	;LENGTH
+	POP	DE	;DESTINATION
+	EX	(SP),HL	;EXCHANGE RETURN ADDRESS AND SOURCE
+	LD	A,B
+	OR	A,C
+	RET	Z	;IF BC=0 THEN Return
+	LDIR		;ELSE Copy the Block
+	RET
+
+	END
+

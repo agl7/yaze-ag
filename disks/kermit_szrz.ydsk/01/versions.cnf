@@ -1,0 +1,38 @@
+
+
+
+
+ 1 ........ Osborne 1                  5 .......... Basis 108   
+ 2 ........ Hewlett Packard 125
+ 3 ........ DEC VT-180
+ 4 ........ Sharp YX-3200
+
+          Apple II with:
+
+ 6 ........ CPS Multifunction card    10 .......... SSM AIO or ASIO cards
+ 7 ........ CCS 7710 Comm. card       11 .......... SSM AIO II card
+ 8 ........ Apple Comm. card          12 .......... Prometheus Versacard
+ 9 ........ Apple Super Serial Card   13 .......... Hayes MicroModem II
+
+
+
+99 ........ None of the above
+
+
+
+Please enter the number that corresponds to your machine $
+OSBRN   CNF.
+HP125   CNF.
+VT180   CNF.
+SHARP   CNF.
+BASIS   CNF.
+ACPS    CNF.
+A7710   CNF.
+A7710   CNF.
+ASSER   CNF.
+ASIO    CNF.
+AIO-2   CNF.
+A7710   CNF.
+AMM2    CNF.
+$
+

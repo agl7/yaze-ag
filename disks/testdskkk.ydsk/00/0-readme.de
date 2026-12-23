@@ -1,0 +1,192 @@
+
+README in German Language (see "0-README.EN" for the English version!).
+
+"Yet Another Z80 Emulator by AG" (YAZE-AG) ein Open Source Projekt.
+
+Hallo Z80 und YAZE-AG Benutzer,
+
+Laufwerk C: (Disk Datei USER.ydsk, 4MB) ist fuer Sie. Hier koennen Sie Ihre
+Wordstar-Dokumente ablegen, Quelldateien kompilieren (*.c, *spl, *.pas, 
+*.mod, ...), oder *.mac-Dateien mit dem freien ZSM4.COM-Assembler (Open
+Source Z80/Z180/Z280 Macro Assembler) assemblieren oder was immer Sie
+sonst Sie auch auf diesem Laufwerk machen wollen.
+
+Wenn Sie mit diesem Emulator Z80 Spiele spielen wollen, beachten Sie den Moni-
+tor Befehl "sys clock <frequency>" um z.B. 4 MHz (4000 kHz), 8 MHz (8000 kHz)
+oder 12 MHz einzustellen, um den Emulator mit dieser Frequenz laufen zu lassen.
+Die Frequenz muss in kilo Herz (kHz) angegeben werden. Also fuer 4 MHz muss die
+YAZE-AG System Utillity SYS.COM mit "sys clock 4000" aufgerufen werden. Der
+zweite Z80 Core innerhalb YAZE-AG, der benutzt wird sobald die Clockrate un-
+gleich 0 ist, und der die Dauer aus den T-States fuer jeden Z80-Maschinen-
+Befehl berechnet, benutzt die RTC (Real Time Clock) von UNIX(Solaris), Linux,
+Net-/FreeBSD oder Windows um die errechnete Zeit (Micro- oder Millisekunden)
+fuer die errechnete Dauer jedes Maschinen Befehls mit dem UNIX System Aufruf
+wait(...) zu warten. Somit ergibt sich dann ein genaues Clock-Verhalten wie
+ein Z80 mit z.B  4, 8 oder 12 MHz.
+Wenn das Kommando "sys clock 0" ausgefuehrt wird, wird der erste Z80 Core
+innerhalb YAZE-AG (App "yaze_bin") benutzt (bzw. es ist die Default-Einstellung
+nach dem Start der App "yaze_bin"), in dem keine T-States gezaehlt werden bzw.
+keine Wartezeiten daraus berechnet werden und auch nicht gewartet wird. Er ist
+natuerlich dadurch um einiges schneller.
+
+Der Emulator laeuft auf einem PC oder einem RaspberryPi 3/4/5 viel schneller
+als auf dem originalen Z80 Prozessor mit 4 oder 8 MHz. Auf meiner schnellsten
+Maschine (ein TUXEDO Notebook mit X86_64 und mit dem zuvor eingegebenen Befehl
+"sys clock 0") laeuft YAZE-AG so schnell, als haette ich einen Z80 mit
+5,005 GHz vor mir (wohl bemerkt 5 Giga Hz, NICHT Mega Hz!).
+
+Wenn Sie wissen wollen, wie schnell der Emulator auf Ihrem System laeuft
+(vorausgesetzt mit "sys clock 0" ist die maximal moegliche Frequenz einge-
+stellt die der Rechner hergibt), koennen Sie dies mit der Submit-Datei
+"testexal.sub" herausfinden. Geben Sie einfach "testexal<Return>" ein.
+
+Wenn Sie Wuensche oder Funktionen haben, die Sie in diesem Emulator vermissen,
+Verbesserungen vorschlagen wollen oder einfach nur Fragen zu YAZE-AG haben,
+schicken Sie mir einfach eine E-Mail oder kommen Sie in meinen IRC-Kanal
+#yaze auf irc.eu.libera.chat (auf irc.libera.chat haben die meisten Open-
+Source-Projekte einen Kanal!). Ich bin meistens abends anwesend (Zeitzone
+Europa/Berlin).
+
+Mein Motto: Viel Spass haben!
+(Mir macht die Entwicklung von YAZE-AG sehr viel Spass!
+
+ Auch deswegen weil ich glaube mich sehr gut mit der BIOS3-Entwicklung fuer
+ CP/M 3.1 auszukennen (bzw. ZPM3 von Simeon Cran, ein verbesserter CP/M 3.1
+ Ersatz den ich in YAZE-AG verwende)!
+
+ Auch die speziellen Erweitungen von CP/M 3.1, wie folgt, habe ich implemen-
+ tiert die den Emulator sehr schnell machen:
+
+ Datum/Time in CP/M 3.1: Die Berechnung des speziellen CP/M 3.1 Datum (unsigned
+   16 Bit Word) mache ich mit einer Datumsformel die der alte programmierbare
+   Taschenrechner TI-58 (aus dem Jahre ca. 1980) in seinem Datumsberechnungs-
+   programm verwendet, das in dem standartmaessig mitgelieferten Solid-State-
+   Modul (ROM-Modul mit unterschiedlichen nuetzlichen mathematischen Program-
+   men) gespeichert ist und dadurch jeder Zeit benutzt werden kann.
+   Ich besitze immer noch einen TI-59 Taschenrechner mit Magnetstreifen in
+   realer Hardware und es gibt eine kostenlose "ti5x calculator" App fr Android
+   Handys, so dass ich einen TI-59C Rechner auf meinem Handy noch mit allen
+   Programiermoeglichkeiten von damals heute unterwegs benutzen kann. Sie ist
+   meine Taschenrechner-App wenn ich irgendwas mit dem Handy ausrechnen moech-
+   te.
+   Diese TI-59C-App verwandelt ganzseitig fuellend mein Handy in einen TI-59C.
+   Also so, als haette ich die reale TI-59 Hardware in meiner Hand. Sieht auch
+   genauso aus mit denselben braun-gelblichen Farben und genauso etwas groes-
+   seren rot leuchtenden LED-Ziffern. Sehr schick.
+ 
+ XMOVE/MOVE: DMA-Transfere zwischen den 16 System RAM-Banks ueber eine in Soft-
+   ware implementierte DMA und eine in Software implementierte MMU (Memory Man-
+   agement Unit).
+
+   Der in der "yaze_bin" App definierte und verwendete RAM fuer den Z80 Core
+   ist 1 MB und ist in 256 Pages (Pagesize 4 KByte, 256 * 4 KByte = 1024 KByte
+   = 1 MB) aufgeteilt und wird ueber die implementierte Software-MMU verwaltet.
+
+   Die Software-MMU hat 16 Tabellen (die als 16 CP/M 3.1 Banks verwendet werden
+   koennen. CPM3.1 kann auch hoechstens bis zu 16 Banks (zu je 64 KByte) ver-
+   walten) zu je 16 Page-Pointers die auf den realen Speicher zeigen (16 * 4
+   KByte = 64 KByte je Bank, also genau die 64 KByte was der Z80 adressieren
+   kann). Eine Umschaltung auf eine andere Bank wird einfach durch einen
+   Pointer realisiert, der auf eine andere Tabelle der 16 Tabellen der Soft-
+   ware-MMU dann zeigt. Ueber diesen Pointer wird dann der gesammte RAM-Zugriff
+   auf die 64 KByte realisiert.
+
+   Bank 0 (Tabelle 0 der MMU) ist die SYSTEM-Bank in die die Bootdatei
+   "yaze-cpm3.boot" geladen und gestartet wird. Urspruenglich ist die File
+   "yaze-cpm3.boot" die CPM3.COM File die bei der CPM3.SYS-Generierung gleich
+   mit erstellt wird.
+
+   Bank 1 ist die TPA-Bank (Transient Programm Area). In ihr werden die CP/M
+   Programme geladen und laufen dort.
+
+   Die restlichen 14 Banks sind Disk Puffer.
+
+   Ein DMA-Transfere zwischen zwei Banks wird durch einen Source-C-Pointer und
+   einen Destination-C-Pointer realisiert. Diese zeigen entweder jeweils auf
+   unterschieliche Tabellen zwischen denen dann ein sogenannter Interbank-Move
+   stattfinden kann. Es koennen auch Source- und Destination-Pointer auf die-
+   selbe MMU-Tabelle zeigen, wodurch ein DMA-Transfere innerhalb einer Bank
+   durchgefuehrt werden kann.
+
+   Ein Interbank-Move koennte auch mithilfe der Z80-Maschinen-Befehle "LDIR"
+   und "LDDR" ueber einen 128 Byte Puffer im Common-Bereich (F000H bis FFFFH,
+   4 KByte, Page-Pointer 15 jeder MMU-Tabelle) unter dem Z80 Core realisiert
+   werden (Dies wurde immer auf realer Z80 Hardware gemacht wenn kein Z80-DMA-
+   Baustein im System vorhanden war). Dies waere allerdings wesentlich langsam-
+   mer als der in der Programmiertespache C realisierte Interbank-DMA-Transfere
+   ueber die zwei C-Pointer.
+
+   Dieser Interbank-DMA-Move per in Software realisierte DMA mit dem Source-
+   und Destination-Pointer ueber die MMU, machen den YAZE-AG so enorm schnell.
+
+   Mit der CP/M 3.1 App "MMUPRINT.COM" kann der Status der MMU an der Console
+   dargestellt werden.
+
+ MULTIIO: Multi Sektor Count: DMA-Transfere von mehreren Sektoren von den Disks
+   in den RAM (bis max. 16 KByte fuer jeden READ-/WRITE-Aufruf ueber die CP/M-
+   System-BIOS3-Jump-Tabelle (siehe BIOSKRNL.MAC auf Laufwerk P:). Natuerlich
+   ebenfalls mit Benutzung der Software-MMU in YAZE-AG. Hierzu wird extra ein
+   READ-/Write-C-Pointer benutzt der auf die ensprechende CP/M-3.1-Bank bzw.
+   Page-Tabelle in der Software-MMU zeigt. 
+
+   Der CPM 3.1 System-Kernel benutzt dieses Funktion um in eine x-beliebige
+   RAM-Bank der 16 RAM-Banks Daten zu lesen oder aus ihnen zu schreiben. Dies
+   ermoeglicht Sektorgroessen von mehr als 128 Bytes (zum Beispiel eine Sektor-
+   groesse von 2 KByte wie sie in YAZE-AG defaultmaessig verwendet wird (siehe
+   '*1'), die dann in eine x-beliebige RAM-Bank eingelesen wird und dann in 128
+   Byte Haeppchen (siehe *2) an die Programme im TPA-Bereich in Bank 1 per
+   Interbank-DMA-Move uebergeben werden.
+
+*1 Kann mit dem Befehl "sys 128" auf 128 Byte Sektoren umgestellt werden; ist
+   notwendig wenn Diskeditoren wie DED.COM verwendet werden, die keine 2-KByte-
+   Sektoren untersuetzen!
+
+*2 Das sogenannte "Deblocking" was vom CP/M 3.1 SYStem Kernel unterstuetzt/ge-
+   macht wird, es muss dazu nichts im BIOS3 gemacht werden.
+
+   Z.B. wird auch diese MultiIO-Funktion zum Laden von Programmen durch den
+   Kommandointerpreter CCP.COM verwendet (*.COM-Files die ueber den Kommando-
+   interpreter zur Ausfuehrung angegeben werden), oder CP/M 3.1 Programme die
+   diese Funktion speziell benutzen, wie z.B. meine derzeitige Entwicklung
+   CRCX.COM (CRC extended). Ein Programm wie das alte CRC.COM (nur CRC16) das
+   aber insbesondere CRC32 und CRC16 ueber die Files auf den Disks erzeugt oder
+   testet und zwar, wenn man das will, automatisch ueber alle Files von allen
+   Userbereichen von allen Disks eines CP/M 3.1 Systems. Die CRC32 und CRC16
+   von allen Files werden dann in eine Textdatei (so wie die bisherige
+   CRCKLIST.CRC) auf dem Laufwerk abgespeicht das gerade das Default-Laufwerk
+   eingeloggt ist. Beim Testen von Files (mit den CRC32's und CRC16's) wird
+   dann automatisch auf allen Disks und User-Bereichen nach dieser Textdatei
+   gesucht und dann diese benutzt, wenn sie gefunden wird.
+)
+
+Mein Nick ist auf irc.eu.libera.chat 'agl' in dem Kanal #yaze .
+
+Ich bin taeglich in diesem Channel fuer Support. Wenn ich nicht anwesend sein
+sollte, einfach die Fragen hinterlassen. Ich lese diese dann und werde sie im
+Channel #yaze beantworten wenn ich wieder online komme (ich Arbeite noch). Ich
+bin staendig ueber die IRC-BNC-App "ZNC" auf irc.eu.libera.chat eingeloggt, der
+auf meinem virtuellen privaten Server (VPS) (Rechner: agl.yaze-ag.de) laeuft,
+der unter der Domain in-ulm.de (nicht kommerzieller ISP) eingerichtet ist und
+zugleich in Zukunft der Hoster fuer meine Web-Seiten und damit auch fuer
+YAZE-AG sein wird.
+
+Mit der IRC-App "hexchat" koennen Sie eine Verbindung zu irc.eu.libera.chat
+herstellen. Hexchat ist ein sogenannter IRC-Client um sich mit IRC-Netze (so-
+genannte IRC-Server) zu verbinden. Es gibt eine Menge IRC-Netze/-Server, siehe
+die Auswahl in Hexchat.
+Sie koennen natuerlich auch andere IRC-Clients benutzen wie "mirc" unter
+Windows oder den textuellen IRC-II unter UNIX/Solaris bzw. Linux und NET- oder
+FreeBSD. Es gibt eine grosse Auswahl von grafischen (wie hexchat, xchat oder
+mirc ...) oder rein textuelle IRC-Clients unter den verschiedenen Betriebssys-
+temen. IRC-Netze benutzen keine Grafik sondern sind Chatsysteme auf rein text-
+tueller Basis. Austausch von Grafiken koennen ueber Paste-Dienste ausgetauscht
+werden (z.B. fuer Fehlermeldungen oder was gerade in grafischen Programmen dar-
+gestellt wird, oder fuer sonstige Informationen und Bilder).
+
+
+Mittwoch, den 11. April 2025
+Dipl.-Ing. (FH) Andreas Gerlich, E-Mail: development (at) yaze-ag (dot) de
+(Universitaet Ulm, Deutschland)
+
+Web-Seite von YAZE-AG: https://yaze-ag.de
+

@@ -1,0 +1,6 @@
+; exkind defines the kind of instruction set exerciser to build
+; exkind	equ	0	; for 8080 only, Z80 instructions are not tested, EX8080.COM
+; exkind	equ	1	; for Z80 only, undefined status bits are NOT tested, EXZ80DOC.COM
+; exkind	equ	2	; for Z80 only, undefined status bits ARE tested, EXZ80ALL.COM
+exkind	equ	0
+

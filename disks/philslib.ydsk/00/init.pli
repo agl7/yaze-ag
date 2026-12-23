@@ -1,0 +1,134 @@
+INIT:PROC;		/* overlay 1 for Mailbox */
+%INCLUDE 'MINLIB.DCL';
+
+DECLARE
+(USERLIST,STREAM,IO)	FILE,
+(PUN,RDR)		FILE,
+(KEYNUM,MAXKEY)		FIXED EXTERNAL,
+(I,J,K,ERR)		FIXED EXTERNAL,
+(LINE,LINE2,USER)	CHAR(132) VAR EXTERNAL,
+(LINK,C1)		CHAR(1) VAR EXTERNAL,
+LASTU(20)		CHAR(26) VAR EXTERNAL,
+FLAG			FIXED,
+(DIRLIST(65),TEMP)	CHAR(11) EXTERNAL,	/* DISC DIRECTORY  */
+NUMFILES		FIXED EXTERNAL,		/* NUM FILES IN DIR */
+
+
+1 RECORD,
+ 2 TO		CHAR(10) VAR,
+ 2 FROM		CHAR(10) VAR,
+ 2 MSG(4)	CHAR(82) VAR,			/* 4 * 80 CHAR MSG */
+ 2 POR		CHAR(1),			/* PRIVATE OR OPEN */
+ 2 DEL		CHAR(1),			/* DELETED OR NOT  */
+ 2 RCD		CHAR(1),			/* RECEIVED OR NOT */
+ 2 DTIME	CHAR(15);
+
+
+CALL I1;
+CALL GET_USERS;
+CALL READ_DIR;
+
+/***************************   PROCEDURES   **********************************/
+I1:PROC;
+/* START BY DEFINING I/O ERROR TRAPS */
+
+ON ENDFILE(IO)	BEGIN;
+		CALL MAKEFILE;
+		STOP;
+		END;
+
+ON ENDFILE(RDR) BEGIN;			/* IGNORE ^Z */
+		LINE='';
+		END;
+
+ON UNDEFINEDFILE(STREAM) LINK='S';	/* S FOR SERIAL, NULL FOR CONSOLE */
+
+OPEN FILE(STREAM) STREAM INPUT TITLE('$1');
+IF LINK='S' THEN
+DO;
+	OPEN FILE(PUN) STREAM OUTPUT TITLE('$PUN');
+	OPEN FILE(RDR) STREAM INPUT  TITLE('$RDR');
+	PUT SKIP LIST('Serial I/O selected.^M^J');
+END;
+ELSE DO;
+	OPEN FILE(PUN) STREAM OUTPUT TITLE('$CON');
+	OPEN FILE(RDR) STREAM INPUT  TITLE('$CON');
+	PUT SKIP LIST('Console I/O selected.^M^J');
+END;
+
+END I1;
+/*****************************************************************************/
+
+GET_USERS:PROC;
+PUT SKIP LIST('Reading user list...');
+OPEN FILE(USERLIST) STREAM INPUT;
+DO I=1 TO 20;
+	GET FILE(USERLIST) EDIT(LASTU(I))(A);
+END;
+CLOSE FILE(USERLIST);
+END GET_USERS;
+/*****************************************************************************/
+
+MAKEFILE:PROC;
+PUT SKIP LIST('DATA FILE ABSENT. INITIALISE A NEW FILE ? ');
+GET LIST(LINE);
+IF SUBSTR(LINE,1,1)='Y' THEN
+DO;
+	TO='DUMMY';
+	FROM='DUMMY';
+	MSG(1)='1';
+	POR='P';
+	WRITE FILE(IO) FROM (RECORD) KEYFROM (0);
+	CLOSE FILE(IO);
+	PUT SKIP LIST('EMPTY IO.DAT FILE CREATED.^M^J');
+END;
+END MAKEFILE;
+/*****************************************************************************/
+READ_DIR:PROC;
+PUT SKIP LIST('Loading disc directory...');
+
+DO I=1 TO 65;					/* CLEAR DIRECTORY VARS */
+	DIRLIST(I)=('           ');
+END;
+
+I=0;
+DO WHILE (INDEX(LINE,'%%%%%%%%%%%')=0);
+	I=I+1;
+	LINE=DIR('@');
+	DIRLIST(I)=LINE;
+END;
+NUMFILES=I-1;						/* BUBBLE SORT */
+PUT SKIP LIST('Sorting disc directory...');
+
+FLAG=0;
+DO WHILE (FLAG=0);
+	FLAG=1;
+	DO J=1 TO NUMFILES-1;
+		IF DIRLIST(J) > DIRLIST(J+1) THEN
+		DO;
+			FLAG=0;
+			TEMP=DIRLIST(J);
+			DIRLIST(J)=DIRLIST(J+1);
+			DIRLIST(J+1)=TEMP;
+		END;
+	END;
+END;
+
+/* CLEAR MULTI EXTENT ENTRIES BY SHIFTING DOWN */
+
+DO I=1 TO NUMFILES WHILE(DIRLIST(I)^='%%%%%%%%%%%');
+	IF DIRLIST(I)=DIRLIST(I+1) THEN CALL NUDGE;
+END;
+END READ_DIR;
+/*****************************************************************************/
+NUDGE:PROC;					/* COMPRESS DIRECTORY LIST */
+DO J=I+1 TO NUMFILES;				/* TO REMOVE MULTI-EXTENTS */
+	DIRLIST(J)=DIRLIST(J+1);
+END;
+NUMFILES=NUMFILES-1;
+END NUDGE;
+/*****************************************************************************/
+
+END INIT;
+
+ 

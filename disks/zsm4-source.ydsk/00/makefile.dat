@@ -1,0 +1,47 @@
+# Path to CP/M utilities
+DRLINK  = b:link.com
+COMP	= cmp.com
+ASMWHICH = =$*
+ASMFLAGS = /l
+# original assembler file
+ASM	 = zsm4.com
+#
+
+#SRCS = zsm.mac symbols.mac listing.mac alloc.mac eval.mac macros.mac genrel.mac cpmio.mac
+
+OBJS = zsm.rel symbols.rel listing.rel alloc.rel eval.rel macros.rel genrel.rel cpmio.rel
+
+all: _zsm4.com
+
+.SUFFIXES: .mac .rel
+
+.mac.rel:
+	$(ASM) $(ASMWHICH)$(ASMFLAGS)
+ 
+_zsm4.com: $(OBJS)
+	$(DRLINK) _zsm4=zsm,symbols,listing,alloc,eval,macros,genrel,cpmio
+	;
+	; compare _zsm4.com with the original assembler program
+	;
+	$(COMP) _zsm4.com $(ASM)
+
+selftest: _zsm4.com
+	_zsm4 _z=zsm/s7
+	_zsm4 _s=symbols/s7
+	_zsm4 _l=listing/s7
+	_zsm4 _a=alloc/s7
+	_zsm4 _e=eval/s7
+	_zsm4 _m=macros/s7
+	_zsm4 _r=genrel/s7
+	_zsm4 _c=cpmio/s7
+	$(DRLINK) _z=_z,_s,_l,_a,_e,_m,_r,_c
+	;
+	; compare _z.com with the orignal assembler program and _zsm4.com
+	;
+	$(COMP) _z.com $(ASM)
+	$(COMP) _z.com _zsm4.com
+
+clean:
+	3erase _zsm4.com *.rel *.sym *.prn *.lst *.crf *.dmp
+	3erase _z.com
+

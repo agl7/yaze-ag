@@ -1,0 +1,17 @@
+
+--> FILE:  3DATE   .COM		CRC = 39 20
+--> FILE:  3DEVICE .COM		CRC = FF 65
+--> FILE:  3DIR    .COM		CRC = 7E 71
+--> FILE:  3DUMP   .COM		CRC = FB D5
+--> FILE:  3ERASE  .COM		CRC = F2 62
+--> FILE:  3SETDEF .COM		CRC = FD 02
+--> FILE:  3SHOW   .COM		CRC = 71 AA
+--> FILE:  3TYPE   .COM		CRC = D5 CB
+--> FILE:  0-README.1ST		CRC = 0C 79
+--> FILE:  3DATE   .DOC		CRC = 75 11
+--> FILE:  3DEVICE .DOC		CRC = D0 74
+--> FILE:  3DIR    .DOC		CRC = B7 A6
+--> FILE:  3ERASE  .DOC		CRC = 8E 30
+--> FILE:  3SETDEF .DOC		CRC = D2 16
+--> FILE:  3SHOW   .DOC		CRC = 00 B1
+--> FILE:  COPYING .   		CRC = F3 FA

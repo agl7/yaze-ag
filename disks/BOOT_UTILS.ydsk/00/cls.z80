@@ -1,0 +1,123 @@
+;-----------------------------------------------------------------------
+; Clear screen utility for CP/M
+;
+; Just like the 'cls' command in DOS/WINDOWS or the 'clear' command
+; on UNIX systems.
+;
+; However ...
+;
+; Clearing the screen can be very hardware-dependent on CP/M because
+; there is no standard terminal type.  Simply use DDT or ZSID to patch
+; the sequence of bytes at xxxxh making sure that the sequence ends
+; with 0FFh.  (This is used instead of $ or NUL because it is quite
+; conceivable that those two characters could be part of a clear screen
+; sequence.
+;
+; If you want something fairly generic then emit a carriage return
+; followed by a sufficient number of linefeeds.  That is the default
+; action of this program.
+;
+; This program is coded in Zilog mnemonics but only uses the 8080 sub-
+; set so it should work on any system.
+;
+; Jon Saxton
+; Tesseract RCPM+ (dead)
+; 2012.07.28
+;-----------------------------------------------------------------------
+
+	.z80
+	aseg
+	org	100h
+
+bdos	equ	5
+conout	equ	2
+cpmver	equ	12
+gs_scb	equ	49
+cr	equ	13
+lf	equ	10
+esc	equ	27
+
+	ld	hl,height	; See if we are using the generic sequence
+	ld	a,(hl)		; If screen height is zero then we expect
+	or	a		; to emit a screen control sequence
+	jp	z,special
+
+; We're doing the generic clear screen thing.  We'll send a carriage return
+; and a sequence of line feeds.
+;
+; Get the CP/M version.  If we're on CP/M version 3 then we can extract the
+; the number of lines on the screen from the system control block.
+;
+; This code is harmless on CP/M 2.2.
+
+	ld	c,cpmver	; See if we are running CP/M 3
+	call	bdos
+	cp	30h
+	jp	c,v22		; ... no, skip the screen height enquiry
+	ld	de,scbpb	; ... yes, interrogate the CP/M 3 SCB
+	ld	c,gs_scb
+	call	bdos		; Screen height comes back in A and L
+	inc	a
+	jp	sendLFs
+v22:
+	ld	a,(height)	; CP/M 2.2 has to use the stored screen height
+sendLFs:
+	inc	a		; Pre-condition counter
+	push	af		; Save screen height
+	ld	e,cr		; Send a carriage return
+	ld	c,conout
+	call	bdos
+lfloop:
+	pop	af		; Retrieve number of line feeds to be sent
+	dec	a		; Count down
+	ret	z		; Exit if done
+	push	af		; Otherwise save counter
+	ld	e,lf		; Emit line feed
+	ld	c,conout
+	call	bdos
+	jp	lfloop		; Keep rolling
+
+;-----------------------------------------------------------------------------
+; This is the code to send a specified control sequence to the terminal.
+; By default this is set up for an ANSI terminal and would need to be
+; altered for any other type.  Also, this code is only executed if the
+; screen height is configured as zero lines.
+;-----------------------------------------------------------------------------
+
+special:
+	ld	hl,cls		
+emit:
+	ld	e,(hl)		; Load character from string
+	ld	a,e		; Check for end of sequence
+	inc	a
+	ret	z
+	push	hl
+	ld	c,conout	; Character output
+	call	bdos
+	pop	hl
+	inc	hl
+	jp	emit
+
+scbpb:
+	defb	1Ch		; Offset to console page length
+	defb	0		; Flag a 'get' operation
+	defw	0		; (Unused by this program)
+
+;-----------------------------------------------------------------------------
+; Configuration section.
+;-----------------------------------------------------------------------------
+
+height:	defb	0 ;25		; Zero means use control sequence
+				; Other value means number of lines on screen
+
+; This is the (patchable) string to clear the screen using a video control
+; sequence for your terminal.
+
+cls:
+	defb	esc,'[H'	; Clear screen control sequence for ANSI
+	defb	esc,'[J'	; terminals.  Patch for others.
+	defb	-1,-1,-1,-1	; String terminators.
+	defb	-1,-1,-1,-1	; Patch space
+
+	end
+

@@ -1,0 +1,7 @@
+z80asm MCD80D/f,PLIDIO/f,PLIBIOS3/f
+;zsm4 =MCD80D.Z80/l
+;zsm4 =PLIDIO.Z80/l
+;zsm4 =PLIBIOS3.Z80/l
+pli initdir
+link initdir=mcd80d,initdir,plidio,plibios3
+;link initdir=initdir,plidio,plibios3

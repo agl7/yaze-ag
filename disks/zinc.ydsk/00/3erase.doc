@@ -1,0 +1,19 @@
+3ERASE v3.1.1                                            John Elliott, 7-3-2001
+===============================================================================
+
+  3ERASE is a drop-in replacement for the CP/M Plus ERASE utility. It has the
+following features:
+
+* Program supports user numbers in filenames.
+* Program supports more than one filename in the command line.
+
+  Examples:
+
+3ERASE FILENAME.TYP     -- erase single file
+3ERASE 1C:TEMP.REL      -- erase file in different user area
+3ERASE D:*.REL D:*.SYM  -- erase files on D: matching *.REL or *.SYM
+
+  If you want to pass more file specifications than will fit on one
+line, you can end the command line with a \ character and enter more
+names when ERASE prompts you.
+

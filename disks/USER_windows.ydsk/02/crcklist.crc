@@ -1,0 +1,22 @@
+
+--> FILE:  ARK     .COM		CRC = F5 5A
+--> FILE:  ARK11   .COM		CRC = C2 D0
+--> FILE:  CRC32A  .COM		CRC = ED FF
+--> FILE:  UNARC   .COM		CRC = 8A 9D
+--> FILE:  UNARCA  .COM		CRC = 23 19
+--> FILE:  RUNTIME .OVY		CRC = 2F 55
+--> FILE:  CRCX-LST.CRC		CRC = 56 17
+--> FILE:  -READ   .ME 		CRC = D6 E8
+--> FILE:  -VERSION.10 		CRC = 71 F9
+--> FILE:  ARK11   .FOR		CRC = 9A 98
+--> FILE:  ARKDATE .HEX		CRC = 3D 84
+--> FILE:  ARKDATE .MAC		CRC = 03 F7
+--> FILE:  CRC32A  .ARC		CRC = 93 61
+--> FILE:  CRC32A  .BAK		CRC = 86 D7
+--> FILE:  CRC32A  .C  		CRC = 51 E5
+--> FILE:  READ    .ME 		CRC = EC 24
+--> FILE:  UNARC   .DOC		CRC = 97 BE
+--> FILE:  UNARC   .FOR		CRC = AF 44
+--> FILE:  UNARC16 .DIF		CRC = F9 D7
+--> FILE:  UNARC16 .PMA		CRC = 4F 0E
+--> FILE:  UNARCOVL.ASM		CRC = 87 09

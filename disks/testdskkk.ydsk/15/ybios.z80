@@ -1,0 +1,40 @@
+; This file is an Interface between Turbo-Moddula-2 an the ybiosc-routine
+
+	public	ybiosc	;call into ybios.c
+
+;------------------------------------------------------------------------
+;
+;	PUBLIC	MOVEL
+;
+;MOVEL:	POP	HL	;RETURN ADDRESS
+;	POP	BC	;LENGTH
+;	POP	DE	;DESTINATION
+;	EX	(SP),HL	;EXCHANGE RETURN ADDRESS AND SOURCE
+;	LD	A,B
+;	OR	A,C
+;	RET	Z	;IF BC=0 THEN Return
+;	LDIR		;ELSE Copy the Block
+;	RET
+;
+
+; Funtion to call ybios.c
+ybiosc:	;RST	38H	;Stop in ZSID
+
+	POP	HL	;Return Address
+
+	POP	AF	;ybios func no.
+	POP	BC	;BC
+	POP	DE	;DE
+	EX	(SP),HL	;Exchange Return Address with HL
+
+	LD	(func),A;save func no.
+
+	halt		;Access ybios.c
+func::	db	0c0h	;ybios func 0xC0H "Set Buffer Pointer"
+
+	ret
+;
+;------------------------------------------------------------------------
+
+	end
+

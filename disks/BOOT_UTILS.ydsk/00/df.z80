@@ -1,0 +1,531 @@
+;-------------------------------------------------------------------
+;				DF.COM
+;
+; Displays free space and directory entries on all drives.
+;
+; Z80 & CP/M 3 only.
+;
+; Why?  First the Z80.  Seriously, how many people run CP/M 3 on an
+; 8080 or 8085?  Or any version of CP/M for that matter?  Using a
+; few Z80 instructions is simply convenient for me and will hardly
+; impact my user base.
+;
+; So what about CP/M 3 as opposed to CP/M 2.2?  Well the answer to
+; that is simply that I run CP/M 3 and I need a tool that works on
+; CP/M 3.  The programming techniques required to get the free
+; space on a drive are quite different for the two versions of CP/M
+; and indeed are quite incompatible.  I could perhaps include both
+; techniques and select the correct one for the operating system on
+; which this program is being run but I do not have a CP/M 2.2 for
+; testing and my interest in creating one is not very strong.
+; Furthermore there are other tools for CP/M 2.2 which do much the
+; same thing as this one, perhaps not so conveniently, but they do
+; exist nonetheless.
+;
+;-------------------------------------------------------------------
+
+	.Z80
+	aseg
+	jp	start
+
+; General constants
+
+boot_	equ	0000h		; CP/M warm boot
+bdos_	equ	0005h		; CP/M BDOS call
+fcb	equ	005Ch		; Default file control block
+defDMA	equ	0080h		; Default disk I/O buffer address
+
+bs	equ	08h		; Backspace
+cr	equ	0Dh		; Carriage return
+lf	equ	0Ah		; Line feed
+tab	equ	09h		; Tab
+
+
+bdos	macro	fn
+	ld	c,fn
+	call	bdos_
+	endm
+
+; BDOS functions
+errmode	equ	45
+SelDsk	equ	14
+pstring	equ	 9
+conout	equ	 2
+GetDrv	equ	25
+GetDPB	equ	31
+GetFS	equ	46
+SrchF	equ	17
+SrchN	equ	18
+cpmVer	equ	12
+
+; Data area.  Putting this first enables one-pass assembly at the cost of
+; a jump instruction.
+
+header:
+	defb	tab,'       Disk space (kb)',tab,tab,'       Directory entries'
+	defb	cr,lf
+	defb	'Drv  BlkSz   Total     Used     Free'
+	defb	tab,'    Total     Used     Free',cr,lf,'$'
+discmsg:
+	defs	80
+crlf:
+	defb	cr,lf,'$'
+drives:
+	defb	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+disc:
+	defs	1
+
+;-------------
+; Subroutines
+;-------------
+
+;-----------------------------------
+; Emit a few spaces to the console.
+; Number of spaces is passed in B.
+;-----------------------------------
+
+blanks:
+	push	bc		; Save counter
+	ld	e,' '
+	bdos	conout
+	pop	bc
+	djnz	blanks
+	ret
+	
+spaces	macro	n
+	ld	b,n
+	call	blanks
+	endm
+
+;----------------------------------------
+; Shift 24-bit number in EHL left B bits
+;----------------------------------------
+
+shr24b:
+	ld	a,b		; Do nothing if shift count is zero
+	or	a
+	ret	z
+sh0:
+	sla	l		
+	rl	h
+	rl	e
+	djnz	sh0
+	ret
+
+;------------------------------------
+; Build a table of all active drives
+;------------------------------------
+
+getDisks:
+	ld	e,255		; Tell BDOS to return error codes to program
+	bdos	errmode		; Set error mode
+
+	ld	b,16
+	ld	hl,drives	; Base of table
+seloop:
+	ld	a,16		; Make drive number
+	sub	b
+	ld	e,a
+	push	bc		; Save loop counter
+	push	hl		; Save table pointer
+	bdos	SelDsk		; Try to select disk
+	pop	hl		; Recover table pointer
+	pop	bc		; Recover loop counter
+	inc	a		; Test for error
+	jr	z,skipit
+	ld	a,16		; Recalculate drive number
+	sub	b
+	add	a,'A'		; Make drive letter
+skipit:
+	ld	(hl),a		; Store 0 or drive letter in table
+	inc	hl		; Update table pointer
+	djnz	seloop
+	ret
+
+;--------------------------------------------
+; Insert ASCII character into output buffer.
+;--------------------------------------------
+
+decbuf:	defs	7
+bufptr:	defs	2
+
+insert:
+	push	hl		; Save quotient
+	ld	hl,decbuf	; Update digit count
+	inc	(hl)
+	ld	hl,(bufptr)	; Load output pointer
+	ld	(hl),a		; Store digit
+	dec	hl		; Decrement pointer for next digit
+	ld	(bufptr),hl
+	pop	hl		; Retrieve quotient
+	ret
+
+;--------------------------------------------------------------
+; Initialise the decimal output buffer.
+;--------------------------------------------------------------
+
+initdec:
+	ld	hl,decbuf+6	; Initialize buffer
+	ld	a,'$'
+	ld	(hl),a
+	dec	hl
+	ld	(bufptr),hl	; Last digit of output
+	ld	b,5		; Number of spaces to insert
+	ld	a,' '
+blit:
+	ld	(hl),a		; Insert space
+	dec	hl		; Point at next character towards beginning
+	djnz	blit		; Loop until all blank
+	xor	a		; Make a zero
+	ld	(hl),a		; Store length of converted string
+	ret
+
+;--------------------------------------------------------------
+; Convert 24-bit unsigned binary number to ASCII decimal
+;
+; Input:
+;	EHL contains number to be converted.
+; Output:
+;	Converted number is in decbuf.
+;--------------------------------------------------------------
+
+bin24dec:
+	push	hl		; Save number
+	push	de
+	call	initdec		; Clear output buffer
+	pop	de
+	pop	hl
+d0:
+	ld	b,24		; Number of iterations
+	ld	d,10		; Divisor = 10
+	xor	a		; Remainder = 0
+d1:
+	add	hl,hl
+	rl	e
+	rla
+	cp	d
+	jr	c,d2
+	sub	d
+	inc	l
+d2:
+	djnz	d1
+	add	a,'0'
+	call	insert
+	; Check to see if the quotient is now zero
+	ld	a,e
+	or	h
+	or	l
+	ret	z
+	jr	d0
+
+;--------------------------------------------------------------
+; Convert 16-bit (unsigned) binary number to ASCII decimal
+;
+; DE contains number to be converted
+;
+; Output buffer should be at least 7 bytes long.  First byte
+; will be set to the length of the output sequence which will
+; start in the second byte of the buffer.
+;--------------------------------------------------------------
+
+bin16dec:
+	call	initdec
+	ex	de,hl		; Dividend to HL
+convert:
+	; HL -> HL div 10 (dividend, quotient)
+	; DE -> HL mod 10 (remainder)
+	ld	e,0		; Remainder := 0
+	ld	b,16		; Bits in dividend
+	or	a		; Clear carry
+div10loop:
+	; Shift next bit of quotient into bit 0 of dividend
+	; Shift next most significant bit of dividend into least significant
+	; bit of remainder. HL holds both dividend and quotient.  Quotient
+	; is shifted in as dividend is consumed (shifted out). E is the
+	; remainder.
+	;
+	; Do a 24-bit left shift
+	rl	l		; Carry (next bit of quotient) to bit 0
+	rl	h		; Shift high byte
+	rl	e		; Shift low bit of dividend into remainder
+	; If remainder is 10 or more then next bit of quotient is 1.  This
+	; bit is placed in carry.
+	ld	a,e
+	sub	10
+	ccf			; Next bit of quotient
+	jr	nc,deccnt	; Skip if remainder < 10
+	ld	e,a		; Otherwise remainder is what is in E
+deccnt:
+	djnz	div10loop
+	rl	l		; Last bit of quotient to bit 0
+	rl	h
+	ld	a,e		; Convert next character to ASCII
+	add	a,'0'
+	call	insert		; Put it in the buffer
+	ld	a,h		; If quotient is not zero then keep dividing
+	or	l
+	jr	nz,convert
+	ret			; Exit if done
+
+;--------------------------------------------
+; Count the number of used directory entries
+; for the currently selected drive. Count is
+; returned in HL.
+;--------------------------------------------
+
+dirsUsed:
+	di
+	exx			; Do counting in hl'
+	ld	hl,0
+	exx
+	ei			; Hmm, maybe I should use IX or IY instead.
+	ld	hl,fcb
+	ld	(hl),'?'	; Special CP/M 3 search?
+	ex	de,hl
+	bdos	SrchF
+do4:
+	cp	0FFh		; Check for error (0xFF)
+	jr	z,return
+	add	a		; Multiply by 32
+	add	a
+	add	a
+	add	a
+	add	a		; Offset to directory entry is now in A
+	ld	e,a
+	ld	d,0
+	ld	hl,defDMA
+	add	hl,de		; HL now points at directory entry
+	ld	a,(hl)		; Get entry type
+	cp	0E5h		; Unused?
+	jr	z,empty
+	di
+	exx
+	inc	hl		; Bump count of used directory  entries
+	exx
+	ei
+empty:
+	ld	de,fcb
+	bdos	SrchN
+	jr	do4
+return:
+	di
+	exx
+	push	hl
+	exx
+	ei
+	pop	hl
+	ret
+
+;--------------------------------------------
+; Compute and display disk & directory usage
+;
+; Disk usage is given in blocks which may be
+; of certain sizes, specifically powers of 2
+; from 2^10 to 2^14.  The number of blocks
+; can range from 1 to 65536.
+;--------------------------------------------
+
+bsf:	defs	1
+dsm:	defs	3
+free:	defs	2
+used:	defs	2
+drm:	defs	2
+drused:	defs	2
+drfree:	defs	2
+
+space:
+	ld	(disc),a	; Store current drive letter
+	sub	'A'		; Convert drive letter to a number
+	ld	e,a		; For selection
+	bdos	SelDsk		; Known to be OK
+	inc	a		; ... but just in case
+	ret	z		; ... exit if error
+	bdos	GetDPB		; Disk Parameter Block to HL
+	push	hl
+	pop	ix		; Thence to IX
+	ld	a,(ix+2)	; Get block shift factor
+	ld	(bsf),a
+	ld	l,(ix+7)	; Get directory entries - 1
+	ld	h,(ix+8)
+	inc	hl
+	ld	(drm),hl
+	ld	l,(ix+5)	; Get maximum block number - 1
+	ld	h,(ix+6)
+	inc	hl		; Number of blocks
+	ld	(dsm),hl
+	ld	a,h		; Check if we just went from FFFF to 0
+	or	l
+	ld	a,1
+	jr	z,drvno		; Skip if not
+	xor	a
+drvno:
+	ld	(dsm+2),a	; Set high bit to 0 or 1
+	ld	a,(disc)	; Get drive number again
+	sub	'A'
+	ld	e,a
+	bdos	GetFS		; Free space to DMA (still 80h)
+	ld	a,(bsf)		; Number of bits to shift
+	ld	b,a
+srloop:
+	ld	hl,defDMA+2	; Point at high order byte
+	srl	(hl)		; Apply shift
+	dec	hl
+	rr	(hl)
+	dec	hl
+	rr	(hl)
+	djnz	srloop
+	ld	hl,(80h)	; HL now contains number of free blocks
+	ld	(free), hl	; Store
+	ex	de,hl		; Move to DE for subtract
+	ld	hl,(dsm)	; Calculate used blocks
+	or	a
+	sbc	hl,de		; HL now has number of blocks used
+	ld	(used),hl
+	ld	a,(disc)
+	sub	'A'
+	call	dirsUsed	; HL gets number of used directory entries
+	ld	(drused),hl	; Save it for display
+
+	; Display a line of data for the current (active) drive
+	ld	e,' '
+	bdos	conout
+	ld	a,(disc)	; Emit drive letter
+	ld	e,a
+	bdos	ConOut
+	ld	e,':'		; ... and colon
+	bdos	Conout
+	ld	a,(bsf)		; Calculate and show block size
+	sub	2
+	ld	b,a
+	ld	a,1
+kb:
+	dec	b
+	jr	z,blksz
+	add	a,a
+	jr	kb
+blksz:
+	ld	e,a
+	ld	d,0
+	call	bin16dec	; Heavy duty routine but it already exists
+	ld	de, decbuf+1
+	bdos	pstring
+	ld	e,'k'
+	bdos	conout
+	spaces	4		; Emit some spaces
+	; Convert total blocks to kb
+	ld	a,(bsf)
+	sub	3
+	ld	b,a
+	ld	hl,(dsm)
+	ld	a,(dsm+2)
+	ld	e,a
+	call	shr24b
+	call	bin24dec
+	ld	de,decbuf+1
+	bdos	pstring		; Show total disk size
+	spaces	4		; Emit some spaces
+
+	ld	hl,(used)	; Show used blocks
+	ld	e,0
+	ld	a,(bsf)
+	sub	3
+	ld	b,a
+	call	shr24b
+	call	bin24dec
+	ld	de,decbuf+1
+	bdos	pstring
+	spaces	4		; More spaces
+	ld	hl,(free)	; Show free space
+	ld	e,0
+	ld	a,(bsf)
+	sub	3
+	ld	b,a
+	call	shr24b
+	call	bin24dec
+	ld	de,decbuf+1	; Print decimal value
+	bdos	pstring
+	spaces	8		; Spaces
+	ld	de,(drm)	; Show total directory entries
+	call	bin16dec
+	ld	de,decbuf+1
+	bdos	pstring
+	spaces	4		; Emit some spaces
+	ld	de,(drused)	; Display the number of directory entries used
+	call	bin16dec
+	ld	de,decbuf+1
+	bdos	pstring
+	spaces	4	; More spacing
+	ld	hl,(drm)	; Calculate and display free directory entries
+	ld	de,(drused)	; ... = total - used
+	or	a
+	sbc	hl,de
+	ex	de,hl		; Free entries to DE for conversion
+	call	bin16dec
+	ld	de,decbuf+1
+	bdos	pstring
+	ld	de,crlf
+	bdos	pstring
+	ret
+
+;---------------------
+; Program starts here
+;---------------------
+
+start:
+	ld	hl,0		; Save stack pointer
+	add	hl,sp
+	ld	(stack),hl
+	ld	sp,stack
+
+	sub	a		; Test for Z80
+	jp	po,Z80
+	ld	de,needZ80
+	bdos	pstring
+	jp	exit
+
+Z80:
+	bdos	cpmver		; Ensure that this is CP/M 3.x
+	cp	30h
+	jp	nc,cpm3
+	ld	de,need3
+	bdos	pstring
+	jr	exit
+cpm3:
+	ld	de,header	; Display the column header
+	bdos	pstring
+	call	getDisks	; Find all disks
+	
+; Loop through all the disks ...
+
+	ld	b,16
+dskloop:
+	ld	hl,drives	; Point at drives
+	ld	a,16		; Construct table index from loop counter
+	sub	b
+	ld	e,a
+	ld	d,0
+	add	hl,de		; Access drive
+	ld	a,(hl)		; Load drive status
+	or	a
+	jr	z,cont		; Skip nonexistent drive
+	push	bc
+	call	space		; Display disk space and directory entries
+	pop	bc
+cont:
+	djnz	dskloop
+exit:
+	ld	hl,(stack)	; Restore CCP stack pointer
+	ld	sp,hl		; Exit without warm boot
+	ret
+
+	defs	64		; Minimum 32-level stack
+
+stack:	defs	2
+buftbl:
+need3:
+	defb	cr,lf,lf,tab,'This program needs CP/M 3.x',cr,lf,'$'
+needZ80:
+	defb	cr,lf,lf,tab,'This program needs a Z80 or equivalent CPU'
+	defb	cr,lf,'$'
+	end
+

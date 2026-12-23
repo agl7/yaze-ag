@@ -1,0 +1,43 @@
+
+"Yet Another Z80 Emulator by AG" (YAZE-AG), an open source project
+
+Hello YAZE-AG user,
+
+Drive C: (file USER.ydsk, 4MB) is for you. Here you can put your Wordstar
+documents, compile source files (*.c, *.pas, *.spl, *.mod, ...), or assemble
+*.mac files with the free (open source) ZSM4.COM assembler (Z80/Z180/Z280 Macro
+Assembler) or whatever else you want to do with this drive.
+
+If you want to play games with this emulator, note the monitor command
+"sys clock <frequency>" to set e.g. 4 MHz (4000 kHz) or 8 MHz (8000 kHz) to run
+the emulator with this frequency. The frequency must be specified in kilo Herz
+(kHz). E.g. you must call the YAZE-AG system utility "SYS.COM" for 4 MHz with
+"sys clock 4000"! The second Z80 core inside YAZE-AG, which counts T-States for
+every machine code, uses the RTC (Real Time Clock) of UNIX(Solaris), Linux,
+Net-/FreeBSD or Windows to wait until the time for the calculated is reached.
+
+The emulator runs much faster on a PC or a RaspberryPi 3/4/5 than the original
+Z80 with 4 MHz. On my fastest machine (a TUXEDO Notebook) YAZE-AG runs as fast
+as if I had a Z80 with 5 GHz in front of me (Giga Hz, well noticed!)!
+
+If you want to know how fast the emulator runs on your computer (assuming with
+"sys clock 0" the maximum possible frequency is set), you can find out with the
+submit file "testex.sub". Just type "testex<return>".
+
+If you have any wishes or features you miss in this emulator, want to suggest
+improvements or just have questions about YAZE-AG, just send me an email or
+come to my IRC channel #yaze on irc.libera.chat (on irc.libera.chat most open
+source projects have a channel!). I am mostly present in the evenings (timezone
+Europe/Berlin).
+
+My motto: Have a lot of fun! (I'am have very lot fun in developing YAZE-AG.)
+
+Wednesday, April 10, 2025
+Dipl.-Ing. (FH) Andreas Gerlich, E-Mail: development (at) yaze-ag (dot) de
+(University of Ulm, Germany)
+
+Web-Page of YAZE-AG: https://yaze-ag.de
+
+Nick on irc.libera.chat: 'agl' on channel #yaze (I'am every day in this channel
+for support)
+

@@ -1,0 +1,42 @@
+	.Z80
+
+	ENTRY	ML1616
+
+; PROCEDURE ML1616(WORD first, second, productAddress);EXTERNAL;
+; multiply two unsigned 16 bit numbers and put the result into a 4 byte memory area
+; first = first 16 bit number
+; second = second 16 bit number
+; productAddress = address of a 4 byte memory area for the resulting product
+; see https://wikiti.brandonw.net/index.php?title=Z80_Routines:Math:Multiplication#16.2A16_multiplication
+
+ML1616:	POP	HL		; return address
+	POP	IY		; productAddress
+	POP	DE		; second 16 bit number
+	POP	BC		; first 16 bit number
+	PUSH	HL		; put return address back on stack
+
+; The following routine multiplies BC by DE and places the result in DEHL.
+	LD	HL,0
+	SLA	E		; optimized 1st iteration
+	RL	D
+	JR	NC,L1
+	LD	H,B
+	LD	L,C
+L1:	LD	A,15
+LOOP:	ADD	HL,HL
+	RL	E
+	RL	D
+	JR	NC,L2
+	ADD	HL,BC
+	JR	NC,L2
+	INC	DE
+L2:	DEC	A
+	JR	NZ,LOOP
+	LD	(IY+0),L	; put result in memory area
+	LD	(IY+1),H
+	LD	(IY+2),E
+	LD	(IY+3),D
+	RET
+
+	END
+

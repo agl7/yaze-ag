@@ -1,0 +1,30 @@
+
+CRCKLIST.CRC
+	CRC-Liste to test all files in this disk.
+
+PRELIM.COM
+PRELIM.Z80
+	A short test of the z80 instructions
+
+SAVAGE.COM
+SAVAGE.PAS
+	A test with Tubo-pascal
+
+SYS-OLD.AZM
+SYS-OLD.COM
+	The old SYS-Utility of yaze-1.10. Look to drive P (BIOS3) there is
+	a modified version which uses the special of CP/M 3.1.
+
+TIMEX.COM
+	Shows varios times
+
+ZEXALL.COM
+ZEXALL.Z80
+ZEXDOC.COM
+ZEXDOC.Z80
+	The z80 instruction set exerciser
+	It's also a goot test utility to test the running time of the emulator.
+
+
+15 January 2002
+Andreas Gerlich

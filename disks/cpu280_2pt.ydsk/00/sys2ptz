@@ -1,0 +1,53 @@
+; MAKE-File f}r Erzeugen des CPU280-BIOS und Systems, TR 950122
+;
+; Zun{chst grunds{tzlich SYSTEM nach OPTIONS kopieren.
+;
+options.lib : system2p.lib
+  pip options.lib=system2p.lib
+gencpm.dat : gencpm2p.dat
+  pip gencpm.dat=gencpm2p.dat
+;
+; Einzelne Module assemblieren
+;
+kernel.rel : kernel.zsm z280equ.lib cpu280.lib system2p.lib
+  zsm4 =kernel.zsm/u/l
+
+intrpt.rel : intrpt.zsm z280equ.lib cpu280.lib system2p.lib intmask.lib
+  zsm4 =intrpt.zsm/u/l
+
+boot.rel : boot.zsm z280equ.lib cpu280.lib system2p.lib intmask.lib
+  zsm4 =boot.zsm/u/l
+
+clock.rel : clock.zsm z280equ.lib cpu280.lib system2p.lib
+  zsm4 =clock.zsm/u/l
+
+chario.rel : chario.zsm z280equ.lib cpu280.lib system2p.lib
+  zsm4 =chario.zsm/u/l
+
+diskio.rel : diskio.zsm z280equ.lib cpu280.lib system2p.lib
+  zsm4 =diskio.zsm/u/l
+
+halbl.rel : halbl.zsm z280equ.lib cpu280.lib system2p.lib
+  zsm4 =halbl.zsm/u/l
+
+hard2pt.rel : hard2pt.zsm z280equ.lib cpu280.lib system2p.lib
+  zsm4 =hard2pt.zsm/u/l
+
+form.rel : form.zsm z280equ.lib cpu280.lib system2p.lib
+  zsm4 =form.zsm/u/l
+
+scb.rel : scb.zsm
+  zsm4 =scb.zsm/u/l
+;
+; SPR-Datei linken
+;
+bnkbios3.spr : kernel.rel intrpt.rel boot.rel clock.rel chario.rel \
+               diskio.rel halbl.rel hard2pt.rel form.rel scb.rel
+  link bnkbios3[b,nr]=kernel,clock,diskio,halbl,hard2pt,form,chario,boot,intrpt,scb
+;
+; Systemdatei erzeugen
+;
+cpm3.sys : bnkbdos3.spr resbdos3.spr bnkbios3.spr ;gencpm.dat
+  mera
+  gencpm auto
+

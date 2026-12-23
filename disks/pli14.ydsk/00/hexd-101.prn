@@ -1,0 +1,795 @@
+
+--------------------------------------------------
+PL/I-80 Compiler                       Version 1.4
+Serial No. 3032-0000-001130    All Rights Reserved
+Copyright (c) 1980-1982     Digital Research, Inc.
+--------------------------------------------------
+
+COMPILATION OF: HEXD-101
+
+D: Disk Print
+I: Interlist Source and Code
+
+%include 'diomod.dcl';
+   NO ERROR(S) IN PASS 1
+
+   NO ERROR(S) IN PASS 2
+
+PL/I-80 V1.4 COMPILATION OF: HEXD-101
+
+   1   0000 /*
+   2   0000 This program has been inspired by hexdump.pas in COMPLETE TURBO PASCAL 5.0
+   3   0000 by Jeff Duntemann (1988)
+   4   0000 Converted to PLI-80 by Richard Deane (2019) and openly offered to the
+   5   0000 public domain
+   6   0000 I ported it across to PLI-80 as an exercise in relearning PLI
+   7   0000 It is offered as is, with no claim to follow good programming practice, nor
+   8   0000 any guarantee of correct behaviour.
+   9   0000 
+  10   0000 The hex to display-text conversion is performed using an in-built PLI
+  11   0000 formatting capability on the "put edit" statement; however this only works
+  12   0000 for bit string output.
+  13   0000 
+  14   0000 I find PLI-80 to be a very powerful, flexible and complete language,
+  15   0000 especially with respect to conversion of data types.
+  16   0000 
+  17   0000 I converted hexdump.pas between several versions of pascal and attempted
+  18   0000 a conversion to Modula2 but got blocked by the inability to convert from
+  19   0000 string to text. I did not have these problems with PLI-80 (update FTL HISOFT
+  20   0000 Modula 2 is much better than the ones i tried back then)
+  21   0000 
+  22   0000 Some comments on features used in the program:
+  23   0000 
+  24   0000 1) $1.$1 and $2.$2 are very useful pseudo constants that can be passed from
+  25   0000    command line to file open statements; you can't access them in between in
+  26   0000    other pli-80 language statements.
+  27   0000 
+  28   0000 2) Any error in the command line parameters to select file handling can be
+  29   0000    picked up by "on error" blocks activated by file open.
+  30   0000    Initially I had these tidily at the end of the program but they didn't work
+  31   0000    as expected.
+  32   0000    By placing them just before the code that might cause an "on error"
+  33   0000    condition, I found that they did work, but I have not properly deduced the
+  34   0000    rules yet.
+  35   0000    I experimented with containing "begin end" blocks but was not able to come
+  36   0000    to a firm conclusion.
+  37   0000 
+  38   0000 I expected to enhance this program to detect the "space" key so that I could
+  39   0000 pause the display but discovered that one cannot mix direct cp/m bios/bdos
+  40   0000 console commands (status, char-in and char-out) with pli-80 useage of "List"
+  41   0000 stream, so I reverted to just using the "List" stream.
+  42   0000 
+  43   0000 If you wish to use PLI-80 there are pdf's available of the language reference
+  44   0000 and programmer's guide and very relevant notes in the pli-80 v1.4 distribution.
+  45   0000 You may need pli-80 v1.3 for additional examples.
+  46   0000 The Digital Research Link-80 guide is also essential.
+  47   0000 
+  48   0000 If you are experienced in Pascal and using PLI-80 then be cautious of your
+  49   0000 "begin end" statements, it is so easy to forget to put the ";" after "begin"
+  50   0000 
+  51   0000 To build this program you need to run (under either CP/M 2.2 or CP/M 3):
+  52   0000 rmac cpmdio
+  53   0000 pli hexdump
+  54   0000 link hexdump,cpmdio
+  55   0000 
+  56   0000 */
+  57   0000 /*****************************************************************************/
+  58 a 0000 hexdump: proc options(main);
+       0000       LXI  B,0200
+       0003       CALL ?START
+  59 c 0006 %replace
+       0006       LXI  H,0000
+       0009       DAD  SP
+       000A       SHLD * A(02F5)
+  60 c 000D   false by '0'b,
+  61 c 000D   true by '1'b;
+  62 c 000D 
+  63 c 000D   %replace max_args by 4;
+  64 c 000D   %replace arg_length by 16;
+  65 c 000D 
+  66 c 000D dcl
+  67 c 000D   EOF bit(1) static initial(false),
+  68 c 000D   processdata bit(1),
+  69 c 000D   (I,J,K) fixed binary,
+  70 c 000D   ch char,
+  71 c 000D   (dumpfile, listing) file,
+  72 c 000D   diskdata(128) bit(8);
+  73 c 000D 
+  74 c 000D       
+  75 c 000D 
+  76+c 000D     declare 
+  77+c 000D         memptr entry returns (pointer),
+  78+c 000D         memsiz entry returns (fixed(15)),
+  79+c 000D         memwds entry returns (fixed(15)),
+  80+c 000D         dfcb0  entry returns (pointer),
+  81+c 000D         dfcb1  entry returns (pointer),
+  82+c 000D         dbuff  entry returns (pointer),
+  83+c 000D         reboot entry,
+  84+c 000D         rdcon  entry returns (character(1)),
+  85+c 000D         wrcon  entry (character(1)),
+  86+c 000D         rdrdr  entry returns (character(1)),
+  87+c 000D         wrpun  entry (character(1)),
+  88+c 000D         wrlst  entry (character(1)),
+  89+c 000D         coninp entry returns (character(1)),
+  90+c 000D         conout entry (character(1)),
+  91+c 000D         rdstat entry returns (bit(1)),
+  92+c 000D         getio  entry returns (bit(8)),
+  93+c 000D         setio  entry (bit(8)),
+  94+c 000D         wrstr  entry (pointer),
+  95+c 000D         rdbuf  entry (pointer),
+  96+c 000D         break  entry returns (bit(1)),
+  97+c 000D         vers   entry returns (bit(16)),
+  98+c 000D         reset  entry,
+  99+c 000D         select entry (fixed(7)),
+ 100+c 000D         open   entry (pointer) returns (fixed(7)),
+ 101+c 000D         close  entry (pointer) returns (fixed(7)),
+ 102+c 000D         sear   entry (pointer) returns (fixed(7)),
+ 103+c 000D         searn  entry returns (fixed(7)),
+ 104+c 000D         delete entry (pointer),
+ 105+c 000D         rdseq  entry (pointer) returns (fixed(7)),
+ 106+c 000D         wrseq  entry (pointer) returns (fixed(7)),
+ 107+c 000D         make   entry (pointer) returns (fixed(7)),
+ 108+c 000D         rename entry (pointer),
+ 109+c 000D         logvec entry returns (bit(16)),
+ 110+c 000D         curdsk entry returns (fixed(7)),
+ 111+c 000D         setdma entry (pointer),
+ 112+c 000D         wpdisk entry,
+ 113+c 000D         rovec  entry returns (bit(16)),
+ 114+c 000D         filatt entry (pointer),
+ 115+c 000D         getusr entry returns (fixed(7)),
+ 116+c 000D         setusr entry (fixed(7)),
+ 117+c 000D         rdran  entry (pointer) returns (fixed(7)),
+ 118+c 000D         wrran  entry (pointer) returns (fixed(7)),
+ 119+c 000D         filsiz entry (pointer),
+ 120+c 000D         setrec entry (pointer),
+ 121+c 000D         resdrv entry (bit(16)),
+ 122+c 000D         wrranz entry (pointer) returns (fixed(7));
+ 123 c 000D 
+ 124 c 000D dcl 
+ 125 c 000D   c char(1),
+ 126 c 000D   blank char(16) static initial(''),
+ 127 c 000D   v char(254) varying;
+ 128 c 000D dcl 
+ 129 c 000D    (dfcb0v, dfcb1v, dbuffv) pointer,
+ 130 c 000D    command char(127) varying based (dbuffv),
+ 131 c 000D    1 fcb0 based(dfcb0v),
+ 132 c 000D      2 drive fixed(7),
+ 133 c 000D      2 name  char(8),
+ 134 c 000D      2 type  char(3),
+ 135 c 000D      2 extnt fixed(7),
+ 136 c 000D      2 space (19) bit(8),
+ 137 c 000D      2 cr    fixed(7),
+ 138 c 000D    1 fcb1 based(dfcb1v),
+ 139 c 000D      2 drive fixed(7),
+ 140 c 000D      2 name  char(8),
+ 141 c 000D      2 type  char(3),
+ 142 c 000D      2 extnt fixed(7),
+ 143 c 000D      2 space (19) bit(8),
+ 144 c 000D      2 cr    fixed(7);
+ 145 c 000D 
+ 146 c 000D 
+ 147 c 000D disp128:proc (cpmfilerecord);
+ 148 e 000D dcl
+       000D       JMP  0000
+       0010       MOV  E,M
+       0011       INX  H
+       0012       MOV  D,M
+       0013       XCHG 
+       0014       SHLD CPMFILERECORD A(02F9)
+ 149 e 0017   (I,J,K) fixed binary,
+ 150 e 0017   ch character,
+ 151 e 0017   cpmfilerecord(128) bit(8);
+ 152 e 0017   Do I=0 TO 7; /*  Do a hexdump of 8 lines of 16 chars */
+       0017       LXI  H,0000
+       001A       SHLD I A(02FB)
+       001D       LHLD I A(02FB)
+       0020       LXI  B,FFF8
+       0023       DAD  B
+       0024       MOV  A,H
+       0025       ORA  A
+       0026       JP   0000
+ 153 e 0029     Do J=0 TO 15; /* Show hex values */
+       0029       LXI  H,0000
+       002C       SHLD J A(02FD)
+       002F       LHLD J A(02FD)
+       0032       LXI  B,FFF0
+       0035       DAD  B
+       0036       MOV  A,H
+       0037       ORA  A
+       0038       JP   0000
+ 154 e 003B       put file(listing) edit(cpmfilerecord((I*16)+J+1))(x(1),b4(2));
+       003B       LXI  H,LISTING
+       003E       LXI  D,0652
+       0041       LXI  B,0000
+       0044       CALL ?SIOOP
+       0047       LXI  H,* S(0000)
+       004A       CALL ?EDITF
+       004D       LHLD CPMFILERECORD A(02F9)
+       0050       DCX  H
+       0051       PUSH H
+       0052       LHLD I A(02FB)
+       0055       DAD  H
+       0056       DAD  H
+       0057       DAD  H
+       0058       DAD  H
+       0059       XCHG 
+       005A       LHLD J A(02FD)
+       005D       DAD  D
+       005E       INX  H
+       005F       POP  D
+       0060       DAD  D
+       0061       MOV  A,M
+       0062       MVI  B,08
+       0064       CALL ?QB08C
+       0067       CALL ?EDTOB
+       006A       CALL ?QIOOP
+       0042       ==== 006D
+       006D       LHLD J A(02FD)
+       0070       INX  H
+       0071       SHLD J A(02FD)
+       0074       JMP  002F
+       0039       ==== 0077
+ 155 e 0077     END;
+ 156 e 0077     put file(listing) edit(' |')(a); /* Bar to separate hex & ASCII */
+       0077       LXI  H,LISTING
+       007A       LXI  D,0652
+       007D       LXI  B,0000
+       0080       CALL ?SIOOP
+       0083       LXI  H,* S(0007)
+       0086       CALL ?EDITF
+       0089       LXI  H,* S(002C)
+       008C       MVI  A,02
+       008E       CALL ?SLCTS
+       0091       CALL ?EDTOV
+       0094       CALL ?QIOOP
+       007E       ==== 0097
+ 157 e 0097     Do J=0 TO 15; /* Show printable chars or '.' */
+       0097       LXI  H,0000
+       009A       SHLD J A(02FD)
+       009D       LHLD J A(02FD)
+       00A0       LXI  B,FFF0
+       00A3       DAD  B
+       00A4       MOV  A,H
+       00A5       ORA  A
+       00A6       JP   0000
+ 158 e 00A9       unspec(ch)=cpmfilerecord((I*16)+J+1);
+       00A9       LHLD CPMFILERECORD A(02F9)
+       00AC       DCX  H
+       00AD       PUSH H
+       00AE       LHLD I A(02FB)
+       00B1       DAD  H
+       00B2       DAD  H
+       00B3       DAD  H
+       00B4       DAD  H
+       00B5       XCHG 
+       00B6       LHLD J A(02FD)
+       00B9       DAD  D
+       00BA       INX  H
+       00BB       POP  D
+       00BC       DAD  D
+       00BD       MOV  A,M
+       00BE       LXI  H,CH A(0301)
+       00C1       MOV  M,A
+ 159 e 00C2       IF ((RANK(ch)<127) & (RANK(ch)>31)) THEN
+       00C2       LXI  H,CH A(0301)
+       00C5       MOV  L,M
+       00C6       MVI  H,00
+       00C8       LXI  B,FFE0
+       00CB       DAD  B
+       00CC       MOV  A,H
+       00CD       CMA  
+       00CE       LXI  H,CH A(0301)
+       00D1       MOV  L,M
+       00D2       MVI  H,00
+       00D4       MVI  C,81
+       00D6       DAD  B
+       00D7       PUSH PSW
+       00D8       MOV  A,H
+       00D9       POP  B
+       00DA       ANA  B
+       00DB       JP   0000
+ 160 e 00DE         put file(listing) edit(ch)(a);
+       00DE       LXI  H,LISTING
+       00E1       LXI  D,0652
+       00E4       LXI  B,0000
+       00E7       CALL ?SIOOP
+       00EA       LXI  H,* S(000C)
+       00ED       CALL ?EDITF
+       00F0       LXI  H,CH A(0301)
+       00F3       MVI  A,01
+       00F5       CALL ?SLCTS
+       00F8       CALL ?EDTOV
+       00FB       CALL ?QIOOP
+       00E5       ==== 00FE
+       00FE       JMP  0000
+       00DC       ==== 0101
+ 161 e 0101       ELSE put file(listing) edit('.')(a);
+       0101       LXI  H,LISTING
+       0104       LXI  D,0652
+       0107       LXI  B,0000
+       010A       CALL ?SIOOP
+       010D       LXI  H,* S(0011)
+       0110       CALL ?EDITF
+       0113       LXI  H,* S(002E)
+       0116       MVI  A,01
+       0118       CALL ?SLCTS
+       011B       CALL ?EDTOV
+       011E       CALL ?QIOOP
+       0108       ==== 0121
+       00FF       ==== 0121
+       0121       LHLD J A(02FD)
+       0124       INX  H
+       0125       SHLD J A(02FD)
+       0128       JMP  009D
+       00A7       ==== 012B
+ 162 e 012B     END;
+ 163 e 012B     put file(listing) edit('|')(a);
+       012B       LXI  H,LISTING
+       012E       LXI  D,0652
+       0131       LXI  B,0000
+       0134       CALL ?SIOOP
+       0137       LXI  H,* S(0016)
+       013A       CALL ?EDITF
+       013D       LXI  H,* S(002F)
+       0140       MVI  A,01
+       0142       CALL ?SLCTS
+       0145       CALL ?EDTOV
+       0148       CALL ?QIOOP
+       0132       ==== 014B
+ 164 e 014B     put file(listing) skip;
+       014B       LXI  H,LISTING
+       014E       LXI  D,0652
+       0151       LXI  B,0000
+       0154       CALL ?SIOOP
+       0157       MVI  A,01
+       0159       CALL ?SKPOP
+       015C       CALL ?QIOOP
+       0152       ==== 015F
+       015F       LHLD I A(02FB)
+       0162       INX  H
+       0163       SHLD I A(02FB)
+       0166       JMP  001D
+       0027       ==== 0169
+ 165 e 0169   END;
+ 166 e 0169   Do I=0 TO 1;
+       0169       LXI  H,0000
+       016C       SHLD I A(02FB)
+       016F       LHLD I A(02FB)
+       0172       DCX  H
+       0173       DCX  H
+       0174       MOV  A,H
+       0175       ORA  A
+       0176       JP   0000
+ 167 e 0179     put file(listing) skip;
+       0179       LXI  H,LISTING
+       017C       LXI  D,0652
+       017F       LXI  B,0000
+       0182       CALL ?SIOOP
+       0185       MVI  A,01
+       0187       CALL ?SKPOP
+       018A       CALL ?QIOOP
+       0180       ==== 018D
+       018D       LHLD I A(02FB)
+       0190       INX  H
+       0191       SHLD I A(02FB)
+       0194       JMP  016F
+       0177       ==== 0197
+       0197       RET  
+       000E       ==== 0198
+ 168 e 0198   END;
+ 169 c 0198 end disp128;
+ 170 c 0198 
+ 171 c 0198 /* Main Program */
+ 172 c 0198    dfcb0v  = dfcb0();
+       0198       CALL DFCB0
+       019B       SHLD DFCB0V A(02EF)
+ 173 c 019E    dfcb1v  = dfcb1();
+       019E       CALL DFCB1
+       01A1       SHLD DFCB1V A(02F1)
+ 174 c 01A4    dbuffv  = dbuff();
+       01A4       CALL DBUFF
+       01A7       SHLD DBUFFV A(02F3)
+ 175 c 01AA /* ************************* debug ************************
+ 176 c 01AA    put edit ('Command Tail: ',command) (a);
+ 177 c 01AA    put edit ('First Default File:',
+ 178 c 01AA              fcb0.name,'.',fcb0.type) (skip,4a);
+ 179 c 01AA    put edit ('Second Default File:',
+ 180 c 01AA              fcb1.name,'.',fcb1.type) (skip,4a);
+ 181 c 01AA    put edit ('dfcb0 ',unspec(dfcb0v),
+ 182 c 01AA              'dfcb1 ',unspec(dfcb1v),
+ 183 c 01AA              'dbuff ',unspec(dbuffv))
+ 184 c 01AA             (5(skip,a(7),b4),skip,a(7),f(6));
+ 185 c 01AA ********************************************************** */
+ 186 c 01AA 
+ 187 c 01AA   on undefinedfile(dumpfile)
+       01AA       LXI  H,DUMPFILE
+       01AD       MVI  A,06
+       01AF       CALL ?ONCOP
+ 188 d 01B2   begin;
+       01B2       JMP  0000
+ 189 e 01B5     put skip list('ERROR: Incorrect filename for sourcefile');
+       01B5       LXI  D,0252
+       01B8       LXI  B,0000
+       01BB       CALL ?SYSPR
+       01BE       MVI  A,01
+       01C0       CALL ?SKPOP
+       01C3       LXI  H,* S(0030)
+       01C6       MVI  A,28
+       01C8       CALL ?SLCTS
+       01CB       CALL ?PNCOP
+       01CE       CALL ?QIOOP
+       01B9       ==== 01D1
+ 190 e 01D1     put skip list('usage: hexdump filename.typ');
+       01D1       LXI  D,0252
+       01D4       LXI  B,0000
+       01D7       CALL ?SYSPR
+       01DA       MVI  A,01
+       01DC       CALL ?SKPOP
+       01DF       LXI  H,* S(0058)
+       01E2       MVI  A,1B
+       01E4       CALL ?SLCTS
+       01E7       CALL ?PNCOP
+       01EA       CALL ?QIOOP
+       01D5       ==== 01ED
+ 191 e 01ED     put skip list('   or  hexdump filename.typ /C for output to 
+       01ED       LXI  D,0252
+       01F0       LXI  B,0000
+       01F3       CALL ?SYSPR
+       01F6       MVI  A,01
+       01F8       CALL ?SKPOP
+       01FB       LXI  H,* S(0073)
+       01FE       MVI  A,34
+       0200       CALL ?SLCTS
+       0203       CALL ?PNCOP
+       0206       CALL ?QIOOP
+       01F1       ==== 0209
+ 192 e 0209 console');
+ 193 e 0209     put skip list('   or  hexdump filename.typ /P for output to 
+       0209       LXI  D,0252
+       020C       LXI  B,0000
+       020F       CALL ?SYSPR
+       0212       MVI  A,01
+       0214       CALL ?SKPOP
+       0217       LXI  H,* S(00A7)
+       021A       MVI  A,42
+       021C       CALL ?SLCTS
+       021F       CALL ?PNCOP
+       0222       CALL ?QIOOP
+       020D       ==== 0225
+ 194 e 0225 printer (LST: device)');
+ 195 e 0225     put skip list('   or  hexdump filename.typ filename.lst');
+       0225       LXI  D,0252
+       0228       LXI  B,0000
+       022B       CALL ?SYSPR
+       022E       MVI  A,01
+       0230       CALL ?SKPOP
+       0233       LXI  H,* S(00E9)
+       0236       MVI  A,28
+       0238       CALL ?SLCTS
+       023B       CALL ?PNCOP
+       023E       CALL ?QIOOP
+       0229       ==== 0241
+ 196 e 0241     stop;
+       0241       CALL ?STOPX
+ 197 d 0244   end;
+ 198 d 0244 
+ 199 c 0244   on endfile(dumpfile)
+       01B3       ==== 0244
+       0244       LXI  H,DUMPFILE
+       0247       MVI  A,05
+       0249       CALL ?ONCOP
+ 200 d 024C   begin;
+       024C       JMP  0000
+ 201 e 024F     EOF = true;
+       024F       LXI  H,EOF S(001B)
+       0252       MVI  M,80
+ 202 e 0254     goto next;
+       0254       JMP  0000
+ 203 d 0257   end;  
+ 204 d 0257 
+ 205 c 0257   open file (dumpfile) record input sequential env(b(8192)) title('$1.$1');
+       024D       ==== 0257
+       0257       LXI  H,* S(0111)
+       025A       MVI  A,05
+       025C       CALL ?SLCTS
+       025F       MOV  B,A
+       0260       PUSH B
+       0261       INX  SP
+       0262       LXI  H,4D90
+       0265       PUSH H
+       0266       LXI  H,0008
+       0269       PUSH H
+       026A       LXI  H,2000
+       026D       PUSH H
+       026E       LXI  H,0080
+       0271       PUSH H
+       0272       MOV  L,H
+       0273       PUSH H
+       0274       PUSH H
+       0275       LXI  H,DUMPFILE
+       0278       CALL ?OIOOP
+ 206 c 027B 
+ 207 c 027B   on undefinedfile(listing)
+       027B       LXI  H,LISTING
+       027E       MVI  A,06
+       0280       CALL ?ONCOP
+ 208 d 0283   begin;
+       0283       JMP  0000
+ 209 e 0286     put skip list('ERROR: Incorrect filename for listing');
+       0286       LXI  D,0252
+       0289       LXI  B,0000
+       028C       CALL ?SYSPR
+       028F       MVI  A,01
+       0291       CALL ?SKPOP
+       0294       LXI  H,* S(0116)
+       0297       MVI  A,25
+       0299       CALL ?SLCTS
+       029C       CALL ?PNCOP
+       029F       CALL ?QIOOP
+       028A       ==== 02A2
+ 210 e 02A2     put skip list('usage: hexdump filename.typ');
+       02A2       LXI  D,0252
+       02A5       LXI  B,0000
+       02A8       CALL ?SYSPR
+       02AB       MVI  A,01
+       02AD       CALL ?SKPOP
+       02B0       LXI  H,* S(0058)
+       02B3       MVI  A,1B
+       02B5       CALL ?SLCTS
+       02B8       CALL ?PNCOP
+       02BB       CALL ?QIOOP
+       02A6       ==== 02BE
+ 211 e 02BE     put skip list('   or  hexdump filename.typ /C for output to console');
+       02BE       LXI  D,0252
+       02C1       LXI  B,0000
+       02C4       CALL ?SYSPR
+       02C7       MVI  A,01
+       02C9       CALL ?SKPOP
+       02CC       LXI  H,* S(0073)
+       02CF       MVI  A,34
+       02D1       CALL ?SLCTS
+       02D4       CALL ?PNCOP
+       02D7       CALL ?QIOOP
+       02C2       ==== 02DA
+ 212 e 02DA     put skip list('   or  hexdump filename.typ /P for output to printer (LST: device)');
+       02DA       LXI  D,0252
+       02DD       LXI  B,0000
+       02E0       CALL ?SYSPR
+       02E3       MVI  A,01
+       02E5       CALL ?SKPOP
+       02E8       LXI  H,* S(00A7)
+       02EB       MVI  A,42
+       02ED       CALL ?SLCTS
+       02F0       CALL ?PNCOP
+       02F3       CALL ?QIOOP
+       02DE       ==== 02F6
+ 213 e 02F6     put skip list('   or  hexdump filename.typ filename.lst');
+       02F6       LXI  D,0252
+       02F9       LXI  B,0000
+       02FC       CALL ?SYSPR
+       02FF       MVI  A,01
+       0301       CALL ?SKPOP
+       0304       LXI  H,* S(00E9)
+       0307       MVI  A,28
+       0309       CALL ?SLCTS
+       030C       CALL ?PNCOP
+       030F       CALL ?QIOOP
+       02FA       ==== 0312
+ 214 e 0312     stop;
+       0312       CALL ?STOPX
+ 215 d 0315   end;
+ 216 c 0315   if (fcb1.name = '/C' | fcb1.name = '/c' | fcb1.name= blank) then
+       0284       ==== 0315
+       0315       LHLD DFCB1V A(02F1)
+       0318       INX  H
+       0319       XCHG 
+       031A       LXI  H,* S(013B)
+       031D       MVI  B,08
+       031F       MVI  A,02
+       0321       CALL ?SCCCM
+       0324       SUI  01
+       0326       SBB  A
+       0327       LHLD DFCB1V A(02F1)
+       032A       INX  H
+       032B       XCHG 
+       032C       LXI  H,* S(013D)
+       032F       MVI  B,08
+       0331       PUSH PSW
+       0332       MVI  A,02
+       0334       CALL ?SCCCM
+       0337       SUI  01
+       0339       SBB  A
+       033A       POP  B
+       033B       ORA  B
+       033C       LHLD DFCB1V A(02F1)
+       033F       INX  H
+       0340       XCHG 
+       0341       LXI  H,BLANK S(001C)
+       0344       MVI  B,08
+       0346       PUSH PSW
+       0347       MVI  A,10
+       0349       CALL ?SCCCM
+       034C       SUI  01
+       034E       SBB  A
+       034F       POP  B
+       0350       ORA  B
+       0351       JP   0000
+ 217 c 0354   begin;
+ 218 d 0354     open file (listing) print env(Locked,Buff(128)) 
+       0354       LXI  H,* S(013F)
+       0357       MVI  A,04
+       0359       CALL ?SLCTS
+       035C       MOV  B,A
+       035D       PUSH B
+       035E       INX  SP
+       035F       LXI  H,7E52
+       0362       PUSH H
+       0363       LXI  H,000C
+       0366       PUSH H
+       0367       MVI  L,80
+       0369       PUSH H
+       036A       PUSH H
+       036B       MOV  L,H
+       036C       PUSH H
+       036D       MVI  L,50
+       036F       PUSH H
+       0370       LXI  H,LISTING
+       0373       CALL ?OIOOP
+ 219 d 0376           TITLE('$CON') LINESIZE(80) PAGESIZE(0);
+ 220 d 0376     goto readloop;
+       0376       JMP  0000
+ 221 c 0379   end;
+       0352       ==== 0379
+ 222 c 0379   if (fcb1.name = '/L' | fcb1.name = '/P' | fcb1.name = '/l' | 
+       0379       LHLD DFCB1V A(02F1)
+       037C       INX  H
+       037D       XCHG 
+       037E       LXI  H,* S(0143)
+       0381       MVI  B,08
+       0383       MVI  A,02
+       0385       CALL ?SCCCM
+       0388       SUI  01
+       038A       SBB  A
+       038B       LHLD DFCB1V A(02F1)
+       038E       INX  H
+       038F       XCHG 
+       0390       LXI  H,* S(0145)
+       0393       MVI  B,08
+       0395       PUSH PSW
+       0396       MVI  A,02
+       0398       CALL ?SCCCM
+       039B       SUI  01
+       039D       SBB  A
+       039E       POP  B
+       039F       ORA  B
+       03A0       LHLD DFCB1V A(02F1)
+       03A3       INX  H
+       03A4       XCHG 
+       03A5       LXI  H,* S(0147)
+       03A8       MVI  B,08
+       03AA       PUSH PSW
+       03AB       MVI  A,02
+       03AD       CALL ?SCCCM
+       03B0       SUI  01
+       03B2       SBB  A
+       03B3       POP  B
+       03B4       ORA  B
+       03B5       LHLD DFCB1V A(02F1)
+       03B8       INX  H
+       03B9       XCHG 
+       03BA       LXI  H,* S(0149)
+       03BD       MVI  B,08
+       03BF       PUSH PSW
+       03C0       MVI  A,02
+       03C2       CALL ?SCCCM
+       03C5       SUI  01
+       03C7       SBB  A
+       03C8       POP  B
+       03C9       ORA  B
+       03CA       JP   0000
+ 223 c 03CD fcb1.name = '/p') then
+ 224 c 03CD   begin;
+ 225 d 03CD     open file (listing) print env(Locked,Buff(128)) 
+       03CD       LXI  H,* S(014B)
+       03D0       MVI  A,04
+       03D2       CALL ?SLCTS
+       03D5       MOV  B,A
+       03D6       PUSH B
+       03D7       INX  SP
+       03D8       LXI  H,7E52
+       03DB       PUSH H
+       03DC       LXI  H,000C
+       03DF       PUSH H
+       03E0       MVI  L,80
+       03E2       PUSH H
+       03E3       PUSH H
+       03E4       MOV  L,H
+       03E5       PUSH H
+       03E6       MVI  L,50
+       03E8       PUSH H
+       03E9       LXI  H,LISTING
+       03EC       CALL ?OIOOP
+ 226 d 03EF           TITLE('$LST') LINESIZE(80) PAGESIZE(0);
+ 227 d 03EF     goto readloop;
+       03EF       JMP  READLOOP
+ 228 c 03F2   end;
+       03CB       ==== 03F2
+ 229 c 03F2   open file (listing) print env(Locked,Buff(128)) 
+       03F2       LXI  H,* S(014F)
+       03F5       MVI  A,05
+       03F7       CALL ?SLCTS
+       03FA       MOV  B,A
+       03FB       PUSH B
+       03FC       INX  SP
+       03FD       LXI  H,7E52
+       0400       PUSH H
+       0401       LXI  H,000C
+       0404       PUSH H
+       0405       MVI  L,80
+       0407       PUSH H
+       0408       PUSH H
+       0409       MOV  L,H
+       040A       PUSH H
+       040B       MVI  L,50
+       040D       PUSH H
+       040E       LXI  H,LISTING
+       0411       CALL ?OIOOP
+       0414       LHLD * A(02F5)
+       0417       SPHL 
+       0418       CALL ?RECOV
+ 230 c 041B           TITLE('$2.$2') LINESIZE(80) PAGESIZE(0);
+ 231 c 041B readloop:
+ 232 c 041B   do while(EOF = false);
+       041B       LDA  EOF S(001B)
+       041E       ANI  80
+       0420       JNZ  0000
+ 233 c 0423     read file(dumpfile) into (diskdata);
+       0423       LXI  H,DUMPFILE
+       0426       LXI  D,0590
+       0429       LXI  B,0000
+       042C       CALL ?SIOOP
+       042F       LXI  H,DISKDATA A(016F)
+       0432       LXI  D,0080
+       0435       CALL ?RNIOP
+       0438       CALL ?QIOOP
+       042A       ==== 043B
+ 234 c 043B     call disp128(diskdata);
+       043B       LXI  H,* A(02F7)
+       043E       CALL DISP128
+       0441       LHLD * A(02F5)
+       0444       SPHL 
+       0445       CALL ?RECOV
+       0448       JMP  041B
+       0421       ==== 044B
+ 235 c 044B next:
+ 236 c 044B   end;
+ 237 c 044B   on endfile(listing)
+       044B       LXI  H,LISTING
+       044E       MVI  A,05
+       0450       CALL ?ONCOP
+ 238 d 0453   begin;
+       0453       JMP  0000
+ 239 e 0456     put skip list('ERROR: disk is full');
+       0456       LXI  D,0252
+       0459       LXI  B,0000
+       045C       CALL ?SYSPR
+       045F       MVI  A,01
+       0461       CALL ?SKPOP
+       0464       LXI  H,* S(0154)
+       0467       MVI  A,13
+       0469       CALL ?SLCTS
+       046C       CALL ?PNCOP
+       046F       CALL ?QIOOP
+       045A       ==== 0472
+ 240 e 0472     stop;
+       0472       CALL ?STOPX
+ 241 d 0475   end;
+ 242 c 0475 end hexdump;
+       0454       ==== 0475
+       0475       CALL ?STOPX
+
+CODE SIZE = 0478
+DATA AREA = 0302
+FREE SYMS = 38B2
+END  COMPILATION
+

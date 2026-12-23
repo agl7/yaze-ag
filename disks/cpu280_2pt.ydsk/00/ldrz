@@ -1,0 +1,97 @@
+; MAKE-File f}r Erzeugen des CPU280-Bootladers, TR 950131
+;
+; zun{chst (immer) Option-File f}r "Lader" kopieren
+;
+options.lib :
+  timex
+  era options.lib
+  pip options.lib=loader.lib
+;
+; Einzelne Module konvertieren und assemblieren
+;
+
+; Geht nicht mit dem zsm4 macro assembler da die Variable "ValNum", die in
+; setup definiert ist, importiert wird und zwar nur der Low-Teil (8Bit) -->
+; muss also mit dem slr180 & slrnk assemblert & gelinkt werden die das be-
+; herrschen.
+;
+loader.rel : loader.zsm z280equ.lib cpu280.lib loader.lib ldrio.lib
+  zsm4 loader,loader=loader.zsm/u
+
+;loader.rel : loader.280 z280equ.lib cpu280.lib loader.lib ldrio.lib
+;  pre280 loader
+;  slr180 loader/uft
+;  era loader.mac
+
+; funktioniert mit zsm4.com
+lkernel.rel : kernel.zsm z280equ.lib cpu280.lib loader.lib ldrio.lib
+  zsm4 lkernel,lkernel=kernel.zsm/u
+
+; funktioniert mit zsm4.com
+lintrpt.rel : intrpt.zsm z280equ.lib cpu280.lib loader.lib
+  zsm4 lintrpt,lintrpt=intrpt.zsm/u
+
+; Geht nicht mit dem zsm4 da spezielle Anweisungen nur unter dem
+; SLR180/SLRNK-Asssembler/Linker gehen; genau genommen wird die EXTRN Variable
+; "Buffer+60" (mit OFFSET!) benutzt.
+; Der zsm4 beherrscht den Offset (+60) nicht! Ich weis nicht ob das eine
+; Spezialitaet vom SLR180 Assembler ist bei dem das geht, oder ob das gar
+; nicht in der Microsoft-REL-Definition definiert ist. Der SLRNK.COM (Super-
+; Linker) unterscheidet zudem zwischem einer Microsoft-REL-Datei (Kennung "M")
+; und einer REL-Datei die vom SLR180 erzeugt ist (Kennung "S")!
+; Der zsm4 erzeugt REL-Dateien mit dem Microsoft-REL-Format.
+;
+ldiskio.rel : diskio.zsm z280equ.lib cpu280.lib loader.lib
+  zsm4 ldiskio,ldiskio=diskio.zsm/u
+;
+;ldiskio.rel : diskio.280 z280equ.lib cpu280.lib loader.lib
+;  pre280 -o ldiskio diskio
+;  slr180 ldiskio/uft
+;  era ldiskio.mac
+
+; Geht genauso nicht mit dem zsm4, da auch hier Buffer+60 benutzt wird!
+lhalbl.rel : halbl.zsm z280equ.lib cpu280.lib loader.lib
+  zsm4 lhalbl,lhalbl=halbl.zsm/u
+;
+;lhalbl.rel : halbl.280 z280equ.lib cpu280.lib loader.lib
+;  pre280 -o lhalbl halbl
+;  slr180 lhalbl/uft
+;  era lhalbl.mac
+
+; funktioniert mit zsm4
+lhard.rel : hard.zsm z280equ.lib cpu280.lib loader.lib
+  zsm4 lhard,lhard=hard.zsm/u
+;
+;lhard.rel : hard.280 z280equ.lib cpu280.lib loader.lib
+;  pre280 -o lhard hard
+;  slr180 lhard/ut
+;  era lhard.mac
+
+; funktioniert mit zsm4
+lchario.rel : chario.zsm z280equ.lib cpu280.lib loader.lib
+  zsm4 lchario,lchario=chario.zsm/u
+;
+;lchario.rel : chario.280 z280equ.lib cpu280.lib loader.lib
+;  pre280 -o lchario chario
+;  slr180 lchario/ut
+;  era lchario.mac
+
+; funktioniert mit zsm4 obwohl valnum als 16Bit-Nummer public ist
+; slrnk kommt damit zurecht
+setup.rel : setup.zsm ldrio.lib loader.lib
+  zsm4 setup,setup=setup.zsm/u
+;
+;setup.rel : setup.280 ldrio.lib loader.lib
+;  pre280 setup
+;  slr180 setup/uft
+;  era setup.mac
+
+;
+; Module zu Laderprogramm linken
+;
+loader.cim : loader.rel lkernel.rel lintrpt.rel ldiskio.rel lhalbl.rel \
+             lhard.rel lchario.rel setup.rel ldos.rel
+  mera
+  slrnk /v,/a:0,loader/n/y,loader,lkernel,lintrpt,ldiskio,lhalbl,lhard,lchario,setup,ldos,/e
+  timex
+

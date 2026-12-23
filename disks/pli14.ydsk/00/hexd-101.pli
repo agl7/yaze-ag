@@ -1,0 +1,195 @@
+/*
+This program has been inspired by hexdump.pas in COMPLETE TURBO PASCAL 5.0
+by Jeff Duntemann (1988)
+Converted to PLI-80 by Richard Deane (2019) and openly offered to the
+public domain
+I ported it across to PLI-80 as an exercise in relearning PLI
+It is offered as is, with no claim to follow good programming practice, nor
+any guarantee of correct behaviour.
+
+The hex to display-text conversion is performed using an in-built PLI
+formatting capability on the "put edit" statement; however this only works
+for bit string output.
+
+I find PLI-80 to be a very powerful, flexible and complete language,
+especially with respect to conversion of data types.
+
+I converted hexdump.pas between several versions of pascal and attempted
+a conversion to Modula2 but got blocked by the inability to convert from
+string to text. I did not have these problems with PLI-80 (update FTL HISOFT
+Modula 2 is much better than the ones i tried back then)
+
+Some comments on features used in the program:
+
+1) $1.$1 and $2.$2 are very useful pseudo constants that can be passed from
+   command line to file open statements; you can't access them in between in
+   other pli-80 language statements.
+
+2) Any error in the command line parameters to select file handling can be
+   picked up by "on error" blocks activated by file open.
+   Initially I had these tidily at the end of the program but they didn't work
+   as expected.
+   By placing them just before the code that might cause an "on error"
+   condition, I found that they did work, but I have not properly deduced the
+   rules yet.
+   I experimented with containing "begin end" blocks but was not able to come
+   to a firm conclusion.
+
+I expected to enhance this program to detect the "space" key so that I could
+pause the display but discovered that one cannot mix direct cp/m bios/bdos
+console commands (status, char-in and char-out) with pli-80 useage of "List"
+stream, so I reverted to just using the "List" stream.
+
+If you wish to use PLI-80 there are pdf's available of the language reference
+and programmer's guide and very relevant notes in the pli-80 v1.4 distribution.
+You may need pli-80 v1.3 for additional examples.
+The Digital Research Link-80 guide is also essential.
+
+If you are experienced in Pascal and using PLI-80 then be cautious of your
+"begin end" statements, it is so easy to forget to put the ";" after "begin"
+
+To build this program you need to run (under either CP/M 2.2 or CP/M 3):
+rmac cpmdio
+pli hexdump
+link hexdump,cpmdio
+
+*/
+/*****************************************************************************/
+hexdump: proc options(main);
+%replace
+  false by '0'b,
+  true by '1'b;
+
+  %replace max_args by 4;
+  %replace arg_length by 16;
+
+dcl
+  EOF bit(1) static initial(false),
+  processdata bit(1),
+  (I,J,K) fixed binary,
+  ch char,
+  (dumpfile, listing) file,
+  diskdata(128) bit(8);
+
+      %include 'diomod.dcl';
+
+dcl 
+  c char(1),
+  blank char(16) static initial(''),
+  v char(254) varying;
+dcl 
+   (dfcb0v, dfcb1v, dbuffv) pointer,
+   command char(127) varying based (dbuffv),
+   1 fcb0 based(dfcb0v),
+     2 drive fixed(7),
+     2 name  char(8),
+     2 type  char(3),
+     2 extnt fixed(7),
+     2 space (19) bit(8),
+     2 cr    fixed(7),
+   1 fcb1 based(dfcb1v),
+     2 drive fixed(7),
+     2 name  char(8),
+     2 type  char(3),
+     2 extnt fixed(7),
+     2 space (19) bit(8),
+     2 cr    fixed(7);
+
+
+disp128:proc (cpmfilerecord);
+dcl
+  (I,J,K) fixed binary,
+  ch character,
+  cpmfilerecord(128) bit(8);
+  Do I=0 TO 7; /*  Do a hexdump of 8 lines of 16 chars */
+    Do J=0 TO 15; /* Show hex values */
+      put file(listing) edit(cpmfilerecord((I*16)+J+1))(x(1),b4(2));
+    END;
+    put file(listing) edit(' |')(a); /* Bar to separate hex & ASCII */
+    Do J=0 TO 15; /* Show printable chars or '.' */
+      unspec(ch)=cpmfilerecord((I*16)+J+1);
+      IF ((RANK(ch)<127) & (RANK(ch)>31)) THEN
+        put file(listing) edit(ch)(a);
+      ELSE put file(listing) edit('.')(a);
+    END;
+    put file(listing) edit('|')(a);
+    put file(listing) skip;
+  END;
+  Do I=0 TO 1;
+    put file(listing) skip;
+  END;
+end disp128;
+
+/* Main Program */
+   dfcb0v  = dfcb0();
+   dfcb1v  = dfcb1();
+   dbuffv  = dbuff();
+/* ************************* debug ************************
+   put edit ('Command Tail: ',command) (a);
+   put edit ('First Default File:',
+             fcb0.name,'.',fcb0.type) (skip,4a);
+   put edit ('Second Default File:',
+             fcb1.name,'.',fcb1.type) (skip,4a);
+   put edit ('dfcb0 ',unspec(dfcb0v),
+             'dfcb1 ',unspec(dfcb1v),
+             'dbuff ',unspec(dbuffv))
+            (5(skip,a(7),b4),skip,a(7),f(6));
+********************************************************** */
+
+  on undefinedfile(dumpfile)
+  begin;
+    put skip list('ERROR: Incorrect filename for sourcefile');
+    put skip list('usage: hexdump filename.typ');
+    put skip list('   or  hexdump filename.typ /C for output to 
+console');
+    put skip list('   or  hexdump filename.typ /P for output to 
+printer (LST: device)');
+    put skip list('   or  hexdump filename.typ filename.lst');
+    stop;
+  end;
+
+  on endfile(dumpfile)
+  begin;
+    EOF = true;
+    goto next;
+  end;  
+
+  open file (dumpfile) record input sequential env(b(8192)) title('$1.$1');
+
+  on undefinedfile(listing)
+  begin;
+    put skip list('ERROR: Incorrect filename for listing');
+    put skip list('usage: hexdump filename.typ');
+    put skip list('   or  hexdump filename.typ /C for output to console');
+    put skip list('   or  hexdump filename.typ /P for output to printer (LST: device)');
+    put skip list('   or  hexdump filename.typ filename.lst');
+    stop;
+  end;
+  if (fcb1.name = '/C' | fcb1.name = '/c' | fcb1.name= blank) then
+  begin;
+    open file (listing) print env(Locked,Buff(128)) 
+          TITLE('$CON') LINESIZE(80) PAGESIZE(0);
+    goto readloop;
+  end;
+  if (fcb1.name = '/L' | fcb1.name = '/P' | fcb1.name = '/l' | 
+fcb1.name = '/p') then
+  begin;
+    open file (listing) print env(Locked,Buff(128)) 
+          TITLE('$LST') LINESIZE(80) PAGESIZE(0);
+    goto readloop;
+  end;
+  open file (listing) print env(Locked,Buff(128)) 
+          TITLE('$2.$2') LINESIZE(80) PAGESIZE(0);
+readloop:
+  do while(EOF = false);
+    read file(dumpfile) into (diskdata);
+    call disp128(diskdata);
+next:
+  end;
+  on endfile(listing)
+  begin;
+    put skip list('ERROR: disk is full');
+    stop;
+  end;
+end hexdump;
+

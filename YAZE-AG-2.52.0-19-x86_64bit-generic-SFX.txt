@@ -1,0 +1,32 @@
+;The comment below contains SFX script commands
+
+Path=C:\yaze-ag-2.52.0-19-64Bit\
+SavePath
+Title=YAZE-AG-2.52.0-19 (x86_64bit - generic) Installation
+Text
+{
+YAZE-AG - Yet Another Z80 Emulator by AG
+
+
+(devel release 2.52.0-19 / 2026-04-29)
+
+
+Windows binaries (x86_64bit - generic)
+
+
+see for more informations the web page
+
+ 
+ http://yaze-ag.de/    E-Mail: development (at) yaze-ag (dot) de
+
+
+(Cygwin DLL version 3.6.7-1, 64Bit)
+
+(mintty.exe version 3.8.2-1, 64Bit)
+}
+Shortcut=D, "bin\mintty.exe --config .\.minttyrc --exec .\yaze_bin.exe", ,"Yet Another Z80 Emulator by AG",YAZE-AG-2.52.0-19,
+Shortcut=P, "bin\mintty.exe --config .\.minttyrc --exec .\yaze_bin.exe", YAZE-AG-2.52.0-19,"Yet Another Z80 Emulator by AG",YAZE-AG-2.52.0-19,
+Shortcut=P, "bin\mintty.exe --config .\.minttyrc --exec .\yaze_bin.exe -?", YAZE-AG-2.52.0-19,"Yet Another Z80 Emulator by AG", "Print Usage, Features and Copyrights",
+Shortcut=P, bin\doc_html\index.html, YAZE-AG-2.52.0-19,"Documentation of YAZE-AG-2.52.0-19" , "Documentation of YAZE-AG-2.52.0-19",
+Shortcut=P, "metapad.exe /i bin\.yazerc", YAZE-AG-2.52.0-19, "Edit startup file .yazerc", "Edit startup file .yazerc",
+Shortcut=P, "metapad.exe /i bin\yaze.ktt", YAZE-AG-2.52.0-19, "Edit yaze.ktt", "Edit yaze.ktt",

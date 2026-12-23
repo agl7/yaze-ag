@@ -1,0 +1,57 @@
+	.Z80
+
+	ENTRY	DV3216
+
+; PROCEDURE DV3216(WORD upperDividend, lowerDividend, divisor, quotientAddress);EXTERNAL;
+; divide 32-bit dividend by 16-bit divisor
+; lowerDividend = lower 16 bits of dividend
+; upperDividend = upper 16 bits of dividend
+; quotientAddress = address of 32 bit quotient memory area
+; the return value (HL) is the remainder
+; see https://wikiti.brandonw.net/index.php?title=Z80_Routines:Math:Division#32.2F16_division
+
+DV3216:	LD	(IXSAFE),IX
+	POP	BC	; return address
+	POP	IY	; quotientAddress
+	POP	DE	; divisor
+	POP	IX	; lower 16 bits of dividend
+	POP	HL	; upper 16 bits of dividend
+	PUSH	BC	; put return address back on stack
+	LD	A,H
+	LD	C,L
+	
+; in:	ACIX = dividend, DE = divisor
+; out:	ACIX = quotient, DE = divisor, HL = remainder, B = 0
+	LD	HL,0
+	LD	B,32
+
+LOOP:	ADD	IX,IX
+	RL	C
+	RLA
+	ADC	HL,HL
+	JR	C,OVERFLOW
+	SBC	HL,DE
+	JR	NC,SETBIT
+	ADD	HL,DE
+	JR	CONTINUE
+
+OVERFLOW:
+	OR	A
+	SBC	HL,DE
+SETBIT:	INC	IX
+CONTINUE:
+	DJNZ	LOOP
+	PUSH	IX
+	POP	DE
+	LD	(IY+0),E
+	LD	(IY+1),D
+	LD	(IY+2),C
+	LD	(IY+3),A
+	XOR	A
+	LD	IX,(IXSAFE)
+	RET
+
+IXSAFE:	DW	0
+
+	END
+

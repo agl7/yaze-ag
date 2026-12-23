@@ -1,0 +1,8 @@
+ren *.z80=*.mac
+z80asm zsm/f,symbols/f,listing/f
+z80asm alloc/f,eval/f,macros/f
+z80asm genrel/f,cpmio/f
+ren *.mac=*.z80
+mera
+l80 zsm4_l80/n/y/e,zsm,symbols,listing,alloc,eval,macros,genrel,cpmio
+

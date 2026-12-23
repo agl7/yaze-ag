@@ -1,0 +1,49 @@
+MODULE PRINTHEX;
+
+EXPORT	outByte, outWord, {outWdColon,} outCRC32, outCRC16;
+
+PROCEDURE printChar(WORD char); EXTERNAL;
+
+CONST
+    cr		= 13;
+    lf		= 10;
+    crlf	= cr + 256 * lf;
+
+PROCEDURE outByte(WORD theByte);
+	STATIC BYTE hexDigits = ('0123456789ABCDEF');
+	BEGIN
+	printChar(hexDigits[theByte:[1] DIV 16]:[1]);
+	printChar(hexDigits[theByte:[1] AND 15]:[1])
+	END outByte;
+
+PROCEDURE outWord(WORD x);
+	BEGIN
+	outByte(x[1]:[1]);
+	outByte(x[0]:[1])
+	END outWord;
+
+{
+PROCEDURE outWdColon(WORD x);
+	BEGIN
+	outByte(x[1]:[1]);
+	outByte(x[0]:[1]);
+	printChar(':')
+	END outWdColon;
+}
+
+PROCEDURE outCRC32(WORD x);
+	BEGIN
+	outByte(x^[3]:[1]); printChar(' ');
+	outByte(x^[2]:[1]); printChar(' ');
+	outByte(x^[1]:[1]); printChar(' ');
+	outByte(x^[0]:[1])
+	END outCRC32;
+
+PROCEDURE outCRC16(WORD x);
+	BEGIN
+	outByte(x^[1]:[1]); printChar(' ');
+	outByte(x^[0]:[1])
+	END outCRC16;
+
+.
+

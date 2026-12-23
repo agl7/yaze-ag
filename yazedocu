@@ -1,0 +1,2 @@
+#!/bin/sh
+x-www-browser $HOME/cpm/doc_html/index.html

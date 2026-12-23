@@ -1,0 +1,925 @@
+;-----------------------------------------------------------------------------
+; FF - Find Files
+;
+; A program to locate specific files anywhere.
+;
+; This is for CP/M version 3 only.  Other utilities exist for CP/M 2.2 and
+; its extensions such as ZCPR3.
+;
+; Jon Saxton
+; 2012.07.15
+;-----------------------------------------------------------------------------
+;
+; I wrote this little utility for my own benefit.  It is a bit like SFILE or
+; ZFILE3, neither of which runs on CP/M 3.  This one does run on CP/M 3 and of
+; necessity uses a quite different technique for stepping through the direc-
+; tories.  In particular, it does NOT do direct disc reads via the BIOS but
+; instead uses a variant form of the BDOS search calls (17,18).
+;
+; To avoid dealing with multiple directory entries for large files, I was
+; checking the extent field and only bothering to process the entry for extent
+; 0 of each file.  That worked perfectly while all the discs on the system had
+; a block size of 2048 bytes or less but when I mounted a disc with a block
+; size of 4096 bytes I started missing large files.  I puzzled over this for
+; several days thinking there must be something wrong with my directory scan
+; logic or perhaps even a bug in CP/M.  Then I actually looked at a raw disc
+; dump and found the problem within about 20 minutes.
+;
+; Large files on discs with large block sizes do not have contiguously num-
+; bered extents.  Furthermore, the first extent of a file is not necessarily
+; number 0.
+;
+; On a disc with 2 kilobyte blocks a large file (205,000 bytes) has extents
+; numbered 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, A, B, C.  So far, so good.
+;
+; That same file on a disc with 4 kilobyte blocks has extents numbered 1, 3,
+; 5, 7, 9, B, C.
+;
+; On a disc with a block size of 8192 bytes that file has extents numbered 3,
+; 7, B, C.
+;
+; Small (single-extent) files on any disc have an extent number of 0.
+;
+; A slightly larger file which has two extents numbered 0,1 on the disk with
+; 2 kb blocks was copied to the disc with 4 kb blocks.  It showed up with a
+; single extent numbered 1.
+;
+; Depending on the file size, a single-extent file on a disc with 8 kb blocks
+; can have an extent number of 0, 1, 2 or 3.  I have not tried a disc with
+; 16 kb blocks but I would expect that the first extent of a file could be
+; anything between 0 and 7.
+;
+; Clearly, ignoring directory entries other than those with an extent number
+; other than zero will not work unless the block size is 2048 (or 1024) bytes.
+; My attempt at a correct test was to check for an extent number less than
+; (blm >> 4) + 1 but John Elliot pointed out that a better method is to use
+; the extent mask (exm) field of the disk parameter block and to process any
+; directory entry where extent & (~exm) == 0. That works on all discs regard-
+; less of the number and size of blocks.
+;
+; From looking at the source code, neither SFILE nor ZFILE3 handles this cor-
+; rectly.  I expect them to fail on discs with larger block sizes.
+;
+;-----------------------------------------------------------------------------
+	.Z80
+	aseg
+	jp	start
+
+pretty	equ	0		; Zero for plain output
+
+; General constants
+
+boot_	equ	0000h		; CP/M warm boot
+bdos_	equ	0005h		; CP/M BDOS call
+tbuff	equ	0080h		; Disk I/O buffer
+fcb	equ	005Ch		; Default file control block
+
+bell	equ	07h		; Bell
+bs	equ	08h		; Backspace
+cr	equ	0Dh		; CTL-M for carriage return
+lf	equ	0Ah		; CTL-J for line feed
+
+tab	equ	09h		; Tab
+cr	equ	13
+lf	equ	10
+
+maxFN	equ	32		; Absolute maximum number of file name
+				; specifiers (e.g. W.X) that can fit in the
+				; 128-byte command tail.
+FNlen	equ	11		; Length of stored file name and extension
+
+bdos	macro	fn
+	ld	c,fn
+	call	bdos_
+	endm
+
+; BDOS functions
+errmode	equ	 45		; Set BDOS error mode
+seldsk	equ	 14		; Select disk
+pstring	equ	  9		; Display text on console
+conout	equ	  2		; Output a single character to console
+loginv	equ	 24		; Get login vector
+resetDk	equ	 37		; Reset drive
+SrchF	equ	 17		; Initiate directory scan
+SrchN	equ	 18		; Continue directory scan
+delim	equ	110		; Set string terminator for pstring calls
+cpmver	equ	 12		; Get CP/M version
+dpbaddr	equ	 31		; Get DPB address
+
+;-------------------
+; Global Data area.
+;-------------------
+
+FNcnt:
+	defb	0		; Count of (ambiguous) file specifiers
+fflag:
+	defb	0		; Non-zero if at least one file is found
+crlf:
+	defb	cr,lf,0
+drives:
+	defb	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+loggedIn:
+	defs	2
+
+;=============================================================================
+;				Subroutines
+;=============================================================================
+
+;-----------------------------------------------------------------------------
+; Check for help request
+;-----------------------------------------------------------------------------
+
+helpchk:
+	ld	a,(fcb+1)	; Get 1st byte of filename
+	cp	' '		; Make sure it is non-blank
+	jp	z,help
+	cp	'?'
+	ret	nz
+	ld	a,(fcb+2)
+	cp	' '
+	ret	nz
+help:
+	ld	de,helpmsg
+	bdos	pstring
+	ret
+
+;-----------------------------------------------------------------------------
+;			Build a table of all active drives
+;-----------------------------------------------------------------------------
+
+getDisks:
+	ld	e,255		; Tell BDOS to return error codes to program
+	bdos	errmode		; Set error mode
+
+	ld	b,16
+	ld	hl,drives	; Base of table
+seloop:
+	ld	a,16		; Make drive number
+	sub	b
+	ld	e,a
+	push	bc		; Save loop counter
+	push	hl		; Save table pointer
+	bdos	SelDsk		; Try to select disk
+	pop	hl		; Recover table pointer
+	pop	bc		; Recover loop counter
+	inc	a		; Test for error
+	jr	z,skipit
+	ld	a,16		; Recalculate drive number
+	sub	b
+	add	a,'A'		; Make drive letter
+skipit:
+	ld	(hl),a		; Store 0 or drive letter in table
+	inc	hl		; Update table pointer
+	djnz	seloop
+	ret
+
+;-----------------------------------------------------------------------------
+; Check the current directory entry against the file specifiers entered on
+; the command line.
+;
+; Returns with Z flag set if there is a match.
+;
+; IY points at a directory entry record.
+;-----------------------------------------------------------------------------
+
+match:
+	push	iy
+	pop	hl
+	ld	de,FNtab	; Beginning of file name array
+	ld	a,(FNcnt)	; Number of file names stored
+	ld	b,a
+	ex	de,hl		; Align pointers so HL refers to an entry
+				;  in the file name table
+match1:
+	; HL points at entry in (ambiguous) file name table
+	; DE points at current directory record
+	push	bc		; Save count
+	push	de		; Save directory record pointer
+	push	hl		; Save table pointer
+	inc	de		; Step over the directory code
+	call	wccomp		; Compare with argument and save if match
+	pop	de		; Recover table pointer to DE
+	ld	hl,11		; Point to next entry in file name table
+	add	hl,de
+	pop	de		; Get directory record pointer back
+	pop	bc		; Recover table counter
+	ret	z		; Exit if there is a match
+	djnz	match1		; Otherwise keep looking
+	ret
+
+;-----------------------------------------------------------------------------
+; Wildcard comparison
+;
+; Compares file name addressed by DE against that addressed by HL.
+;
+; A ? in HL comparator matches anything in the corresponding spot in the DE
+; operand.  Returns with carry set if DE < HL or zero flag set if DE = HL.
+; Most significant bit is disregarded.
+;
+; Note that HL points at a stored, possibly ambiguous file name.  DE points
+; a file name in a directory record.
+;-----------------------------------------------------------------------------
+
+wccomp:
+	ld	b,11		; Number of bytes to compare
+wcc1:
+	ld	a,(hl)		; Get byte from first file name
+	cp	'?'		; Wild card?
+	jr	z,wcc2		; Yes: accept anything in directory entry
+	ld	c,a
+	ld	a,(de)		; Byte from directory entry
+	and	7Fh		; Mask MSB
+	cp	c		; Match?
+	ret	nz		; No, exit now.
+wcc2:
+	inc	hl		; Point to next bytes for comparison
+	inc	de
+	djnz	wcc1		; Loop until done
+	ret
+
+;-----------------------------------------------------------------------------
+; Checks character in A for the end of file name segment.  Returns with Z flag
+; set if that is the case.
+;-----------------------------------------------------------------------------
+
+delchk:
+	or      a               ; End of line?
+	ret     z
+	cp      '.'             ; End of field?
+	ret     z
+	cp      ','             ; End of entry?
+	ret     z
+	cp      ' '
+	ret
+
+;-----------------------------------------------------------------------------
+; Insert current drive/user pair into the drive/user list associated with a
+; given file name.
+;
+; On entry, IY points at a member of the files list.
+;
+; A node in the drive/user list is structured thus:
+;
+; Field  Offset  Length  Description
+; -----  ------  ------  -----------
+;  next       0       2  Pointer to next element in list
+;  user       2       1  User number of the file.
+;  disc       3       1  Number of the disk (0-15) containing the file
+;
+; List elements occupy 4 bytes.
+;-----------------------------------------------------------------------------
+
+.user	equ	2
+.disc	equ	3
+
+duEnd:	defw	0
+	defb	7Fh,7Fh
+duNext:	defs	2
+duCurr:	defs	2
+
+insertDU:
+	inc	iy		; Step to the d/u list pointer
+	inc	iy		; IY now points at start of d/u list
+
+	; Create the new drive/user list member.  We may not use it but it
+	; does no harm to fill in the fields.
+
+	ld	ix,(scratch)	; Free memory pointer to IX
+	ld	a,(usr)		; Set drive/user in BC
+	ld	c,a
+	ld	a,(drv)
+	ld	b,a
+
+	; Scan the drive user list until we encounter a member which is con-
+	; ceptually equal to or greater than the one we're trying to inject.
+	;
+	; On entry, 'curr' is in IY and holds the address of the first member
+	; of the drive/user list associated with a particular file name.
+
+scanDU:
+	; We start by picking up 'curr.next'.
+	ld	(duCurr),iy
+	ld	l,(iy+.next+0)	; Get d/u list 'next' pointer
+	ld	h,(iy+.next+1)
+	ld	(duNext),hl
+
+	; Traverse the remainder of the list looking for a drive/user pair
+	; equal to or greater than the target pair (which is currently in BC).
+
+	push	hl		; Save d/u list '.next' while we fiddle
+	inc	hl		; Step to .next.user
+	inc	hl
+	ld	e,(hl)		; Drive/user pair from list member to DE
+	inc	hl
+	ld	d,(hl)
+	ld	h,b		; Drive/user pair for current file to HL
+	ld	l,c
+	or	a		; Clear carry flag
+	sbc	hl,de		; Compare (affects Z and C flags)
+	pop	iy		; Recover the d/u list '.next' pointer
+	ret	z		; List member = next -> do nothing
+	jr	nc,scanDU	; List member < next -> continue scan
+				; List member > next -> insert
+
+	; We get here when we've found a position for inserting into the
+	; drive/user list.  IY is .curr and addresses the list member AFTER
+	; which the new element is to be inserted.  IX is pointing at the new
+	; list member which we're about to create. DE has .next
+
+	ld	iy,(duCurr)
+	ld	hl,(duNext)
+	ld	(ix+.next+0),l	; new.next <- curr.next
+	ld	(ix+.next+1),h
+	ld	(ix+.du+0),c	; new.user
+	ld	(ix+.du+1),b	; new.disc
+
+	push	ix
+	pop	hl
+	ld	(iy+.next+0),l	; curr.next <- new
+	ld	(iy+.next+1),h
+	ld	de,4		; Size of drive/user list entry
+	add	hl,de		; Update the free memory pointer
+	ld	(scratch),hl
+	ret
+
+;-----------------------------------------------------------------------------
+; Insert the directory entry addressed by DE into the file list
+;
+; Each item in the file list is structured like this:
+;
+; Field	 Offset   Length	Description
+; -----	 ------   ------	-----------
+; next	  0 - 1      2		Address of next element in the list
+; du	  2 - 3      2		Pointer to list of drive/user pairs
+; name	  4 -14     11		File name & extension
+; attr	     15	     1		Attributes (SYS, R/O etc)
+;
+; The algorithm for inserting a new list member after node "curr" is:
+;	new.next  := curr.next
+;	curr.next := new
+;
+; In its initial state the (empty) list is:
+;	head.next = last
+;	last.name = {high value}
+;
+; On entry to this routine IX points at the list member (curr) after which
+; the new item is to be inserted and DE points at the new item's directory
+; entry.  Element 'new' is created herein.
+;
+; All registers are used.
+;-----------------------------------------------------------------------------
+
+.next	equ	 0
+.du	equ	 2
+.name	equ	 4
+.attr	equ	15
+
+drv:	defs	1
+usr:	defs	1
+exFilt:	defs	1		; Extent filter
+
+fnEnd:
+	defw	0		; D/U list pointer
+	defw	0		; .next
+	defb	7Fh,7Fh,7Fh,7Fh	; File name
+	defb	7Fh,7Fh,7Fh,7Fh
+	defb	7Fh,7Fh,7Fh,0
+fnList:				; Starting node for the file name list
+	defw	fnEnd		; .next pointer
+	defw	0		; Dummy D/U list pointer
+				; No file name
+
+inject:
+	ld	hl,(scratch)	; Where to allocate the next list member
+	push	hl		; Copy 'new' pointer to IY
+	pop	iy
+	push	hl		; Save it again for a moment
+	push	de
+	ld	de,16		; Size of filename list element
+	add	hl,de
+	ld	(scratch),hl	; Update free memory pointer
+	pop	de
+	pop	hl
+
+	; Now copy the relevant bits of the directory entry into a new list
+	; member.  Implicitly create the new list member.
+
+	inc	hl		; Step to file name part
+	inc	hl
+	inc	hl
+	inc	hl		; HL now points at new.name
+				; DE is still pointing at the directory entry
+	ex	de,hl		; Source and destination to correct registers
+				; Now HL -> directory entry
+				; and DE -> new.name
+	ld	a,(hl)		; Get user number from directory entry
+	ld	(usr),a
+	inc	hl		; Step to file name
+	ld	bc,11		; Number of bytes to copy
+	ldir			; Copy file name into new.name
+
+	; Set the links.  IY is pointing at the newly-created D/U list member.
+	; IX is still pointing at the current member
+
+	ld	e,(ix+.next+0)	; Get curr.next
+	ld	d,(ix+.next+1)
+	ld	(iy+.next+0),e	; Set new.next = curr.next
+	ld	(iy+.next+1),d
+
+	push	iy		; Copy 'new' back to HL
+	pop	hl
+	ld	(ix+.next+0),l	; Set 'curr.next' = 'new'
+	ld	(ix+.next+1),h
+
+	; Now establish a list of drive/user pairs in ascending order
+	; We already have HL pointing at free memory.  The A register holds
+	; the user number and drv contains the current disk number.  IY still
+	; points at the list member which was just inserted.
+
+	; We start by constructing an empty drive/user list.  Then we insert
+	; the current values into the list.
+
+	ld	de,duEnd	; (In case this is ever relocatable)
+	ld	(iy+.du+0),e	; Set D/U list empty.  This means 'new.du'
+	ld	(iy+.du+1),d	;  points at an end-of-list sentinel
+	call	insertDU	; Insert current drive/user into list
+	ret
+
+;-----------------------------------------------------------------------------
+; Insert a directory entry into the list of matched files.
+;
+; HL points at the directory entry which is to be inserted
+; B  holds the disk
+; C  contains the user number
+;
+; This routine uses an insertion sort to keep the list in order.  It is far
+; from the most efficient technique but it is simple and quite good enough
+; for the small data set that we're processing.
+;-----------------------------------------------------------------------------
+
+insert:
+	; First see if we have an entry for this file.
+	ex	de,hl		; Directory entry to DE (how appropriate!)
+	ld	ix,fnList	; Load address of file list
+ins0:
+	ld	l,(ix+.next+0)	; Point HL at first member
+	ld	h,(ix+.next+1)
+
+	; IX points at curr
+	; HL points at curr.next
+	; DE still points at the directory record
+	;
+	; We step through the list until curr.next.name is greater than or
+	; equal to the name in the directory entry referenced by DE.
+	; If curr.next.name > DE.name then create a new list element.
+	; If curr.next.name = DE.name then use that list element.
+	; In either case, add the current drive/user to the drive/user
+	; list attached to the file name list element.
+
+	push	hl		; Put curr.next in IY to free up HL
+	pop	iy
+	inc	hl		; Step to file name
+	inc	hl
+	inc	hl
+	inc	hl
+	push	de		; Save directory record pointer
+	push	bc		; Need B as a counter
+	ld	b,11		; Bytes to compare
+	inc	de		; Step over user number in directory record
+ins2:
+	ld	a,(hl)		; Character from file name of list element
+	and	7Fh
+	ld	c,a
+	ld	a,(de)		; Character from file name in directory record
+	and	7Fh
+	cp	c		; Compare
+	jr	c,ins4		; Found an insertion point
+	jr	nz,ins3		; Names don't match.  Terminate comparison.
+	inc	hl		; Step the name pointers
+	inc	de
+	djnz	ins2
+
+	; If we get here then the two names match.  We don't need to create a
+	; new element in the file list, just add the current drive and user
+	; to the drive/user list attached to the file list element.
+	; IY points at the relevant node in the file list.
+
+	pop	bc		; Recover drive/user
+	pop	de		; Recover directory record pointer
+	call	insertDU	; Add drive/user
+	ret
+ins3:
+	; List element file name < directory file name.  Keep scanning
+
+	push	iy		; Set IX to point at next element
+	pop	ix
+	pop	bc		; Recover drive/user
+	pop	de		; Recover directory record pointer
+	jr	ins0		; Continue scanning the list
+
+ins4:
+	; File name of list element > file name in directory record.
+	; Need to insert a new file name in the list between curr (IX) and
+	; curr.next (IY).  We won't use IY directly.
+	pop	bc		; Align stack
+	pop	de
+	call	inject
+	ret
+
+;-----------------------------------------------------------------------------
+; Loop through all the files on the disk and see if any of them matches one
+; of the file specifications passed in on the command line.
+;-----------------------------------------------------------------------------
+
+files:
+	ld	hl,fcb		; Use default FCB for directory scan
+	ld	(hl),'?'	; See everything
+	ex	de,hl		; BDOS wants FCB address in DE
+	bdos	SrchF		; Start the scan
+do4:
+	cp	0FFh		; Check for end of directory or error (0xFF)
+	ret	z
+
+	add	a		; Multiply by 32
+	add	a
+	add	a
+	add	a
+	add	a		; Offset to directory entry is now in A
+	ld	e,a
+	ld	d,0
+	ld	iy,tbuff
+	add	iy,de		; HL now points at directory entry
+	ld	a,(iy+0)	; Get entry type
+	cp	16		; User number if in range 0 to 15?
+	jr	nc,empty	; Not a file entry
+	ld	a,(exFilt)	; Get extent filter
+	and	(iy+12)		; Check extent in directory record
+	jr	nz,empty	; If not first extent then ignore this one
+	push	iy		; Save directory entry pointer
+	call	match		; Does it match one of the file specs?
+	pop	hl		; Recover directory entry pointer
+	jr	nz,empty	; Ignore if not a file
+	ld	a,1		; Set the "files found" flag
+	ld	(fflag),a
+
+	; Now insert the current file into the list of files found.
+	ld	a,(drv)
+	ld	b,a
+	ld	a,(hl)		; User number
+	ld	c,a
+	ld	(usr),a
+	call	insert
+empty:
+	ld	de,fcb
+	bdos	SrchN
+	jr	do4
+
+;-----------------------------------------------------------------------------
+; Load file name into an 11-byte field. Essentially a simple file name parser.
+; Handles wild cards but we do not expect to see a drive letter or a user
+; number.
+;
+; DE points to where the file name is to be stored. HL points to the command
+; line.
+;
+; No registers are preserved but HL is updated to point past any file name
+; found in the command line.
+;-----------------------------------------------------------------------------
+
+getfn:
+	push	de		; Fill target FCB
+	ld	b,11		; 11 bytes
+	ld	a,' '		; Space fill
+getfn0:
+	ld	(de),a		; Put space
+	inc	de
+	djnz	getfn0
+
+	pop	de		; Point to entry again
+	ld	b,8		; 8 characters maximum for filename
+	call	getfn1		; Get and fill entry
+	ld	a,(hl)		; Get character
+	cp	'.'		; Delimimter between name and extension?
+	ret	nz		; Done
+	inc	hl		; Point to after period
+	ld	b,3		; 3 characters maximum and do it again
+getfn1:
+	ld	a,(hl)		; Get character
+	or	a		; End of argument?
+	jr	nz,getfn2	; No:-  continue normally
+	ld	a,' '		; Yes:- substitute a space
+getfn2:
+	cp	'.'		; End of field?
+	jr	z,getfn4
+	cp	' '
+	jr	z,getfn4
+	cp	'*'		; Wild?
+	jr	z,getfn5
+	ld	(de),a		; Store character
+	inc	hl		; Point to next
+	inc	de
+	djnz	getfn1
+getfn3:
+	ld	a,(hl)		; Flush characters to the delimiter
+	call	delchk		; Check for delimiter
+	ret	z
+	inc	hl		; Point to next
+	jr	getfn3
+getfn4:
+	inc	de		; Point to 'after' field
+	djnz	getfn4
+	ret
+getfn5:
+	ld	a,'?'		; Fill with question marks
+	ld	(de),a
+	inc	de
+	djnz	getfn5
+	jr	getfn3		; Skip to the delimiter
+
+;----------------------------------------------------------------------------
+; Skip blanks, commas and so on.  Returns with terminating character in A
+; and HL pointing at that character.
+;----------------------------------------------------------------------------
+
+sblank:
+	dec	hl
+bloop:
+	inc	hl
+	ld	a,(hl)
+	cp	' '
+	jr	z,bloop
+	cp	','
+	jr	z,bloop
+	ret
+
+;---------------------------------------------------------------------------
+; Check for system files option in command line while extracting file names
+; into a table.
+;
+; DE points into the array of (ambiguous) file names which represent the
+; files we're looking for.  It will be updated for each file name extracted
+; from the command line.
+;---------------------------------------------------------------------------
+
+optchk:	xor	a		; Turn off flags
+	ld	(fflag),a	; No files found
+	ld	(fncnt),a	; No file names
+	ld	de,fntab	; Point to table
+	ld	hl,tbuff+1	; Scan thru command line, building a FN table
+	call	sblank		; Skip blanks
+optck1:
+	push	de		; Save table pointer
+	call	getfn		; Extract file name
+	pop	de
+	push	hl
+	ld	hl,11		; Point to next table entry
+	add	hl,de
+	ex	de,hl
+	pop	hl
+	ld	a,(FNcnt)	; Increment count
+	inc	a
+	ld	(FNcnt),a
+	call	sblank
+	ld	a,(hl)		; Get terminating character
+	or	a		; End of line?
+	jr	nz,optck1	; No, another file spec follows
+	ld	a,(FNcnt)
+	or	a
+	jp	z,help
+	ret
+
+printN:
+	ld	a,(hl)
+	and	7Fh
+	ld	e,a
+	push	hl
+	push	bc
+	bdos	conout
+	pop	bc
+	pop	hl
+	inc	hl
+	djnz	printN
+	ret
+
+;-----------------------------------------------------------------------------
+; Sign off and exit to CP/M (without a warm boot)
+;-----------------------------------------------------------------------------
+bye:
+	ld	hl,(FNlist)	; First file in list
+	ld	a,(fflag)	; Get 'file found' flag
+	or	a		; No files found?
+	jr	nz,showfiles
+	ld	de,nofiles
+	bdos	pstring
+	jp	exit
+nofiles:
+	defb	bs,bs,bs,' [no files found]',0
+showfiles:
+	inc	hl		; Check for end of file list
+	ld	a,(hl)		; (.next pointer is zero)
+	dec	hl
+	or	(hl)
+	ret	z
+	push	hl		; Save file pointer -------------------------
+	ld	de,4		;					     |
+	add	hl,de		; File name				     |
+	ld	b,8		; Number of characters to print		     |
+	call	printN		; Display them				     |
+	push	hl		; ----------------------------------------   |
+	ld	e,"."		; Emit a dot				  |  |
+	bdos	conout		;					  |  |
+	pop	hl		; ----------------------------------------   |
+	ld	b,3		;					     |
+	call	printN		; Print extension			     |
+	pop	hl		; Restore file list pointer -----------------
+	push	hl		; Save it again	-----------------------------
+	; Step through the drive/user list associated with this file	     |
+	inc	hl		;					     |
+	inc	hl		; Step to d/u list pointer		     |
+	ld	e,(hl)		; Load address of d/u list member	     |
+	inc	hl		;					     |
+	ld	d,(hl)		;					     |
+	ex	de,hl		; HL now has the address of d/u member ---   |
+floop:				;					  |  |
+	push	hl		; Save it for next iteration		  |  |
+	ld	e,' '		;					  |  |
+	bdos	conout		;					  |  |
+	pop	hl		; Retrieve pointer -----------------------   |
+	push	hl		;  but save a copy -----------------------   |
+	inc	hl		; Step to disk number			  |  |
+	inc	hl		;					  |  |
+	inc	hl		;					  |  |
+	ld	a,(hl)		;					  |  |
+	add	a,'A'		;					  |  |
+	ld	e,a		;					  |  |
+	push	hl		; -------------------------------------   |  |
+	bdos	conout		;				       |  |  |
+	pop	hl		; -------------------------------------   |  |
+	dec	hl		; User number				  |  |
+	ld	a,(hl)		;					  |  |
+	cp	a,10		; 10-15?				  |  |
+	jr	c,unit		; No, just print one digit		  |  |
+	push	af		; -------------------------------------   |  |
+	ld	e,'1'		; Yes, display first digit, i.e. 1     |  |  |
+	bdos	conout		;				       |  |  |
+	pop	af		; Prepare second digit-----------------   |  |
+	sub	a,10		;					  |  |
+unit:				;					  |  |
+	add	a,'0'		;					  |  |
+	ld	e,a		;					  |  |
+	bdos	conout		;					  |  |
+	ld	e,':'		;					  |  |
+	bdos	conout		;					  |  |
+	pop	hl		; Recover address of d/u list member -----   |
+	ld	e,(hl)		; Get address of next			     |
+	inc	hl		;					     |
+	ld	d,(hl)		;					     |
+	ex	de,hl		; Next to HL				     |
+	ld	a,(hl)		; Check for end of list (HL = 0)	     |
+	inc	hl		;					     |
+	or	(hl)		;					     |
+	dec	hl		; Restore HL				     |
+	jr	nz,floop	; Continue if more to print		     |
+	ld	de,crlf		; Emit newline				     |
+	bdos	pstring		;					     |
+	pop	hl		; Restore file list pointer -----------------
+	ld	e,(hl)		; Get link to next list member
+	inc	hl
+	ld	d,(hl)
+	ex	de,hl
+	jr	showfiles
+
+;-----------------------------------------------------------------------------
+; Loop through all the disks looking for files which match what the user has
+; specified on the command line.
+;-----------------------------------------------------------------------------
+
+find:
+	ld	b,16
+dskloop:
+	ld	hl,drives	; Point at drives
+	ld	a,16		; Construct table index from loop counter
+	sub	b
+	ld	e,a
+	ld	d,0
+	add	hl,de		; Access drive
+	ld	a,(hl)		; Load drive status
+	or	a
+	jr	z,cont		; Skip nonexistent drive
+	push	bc
+	sub	'A'		; Store current drive number 
+	ld	(drv),a
+	ld	c,a
+	bdos	seldsk
+vv:	bdos	dpbAddr		; Disk Parameter Block to HL
+	push	hl
+	pop	ix		; Thence to IX
+	ld	a,(ix+4)	; Get extent mask
+	cpl			; Complement it
+	ld	(exFilt),a	; Store for use later in extent filtering
+	call	files		; Locate files on this disk
+	pop	bc	
+cont:
+	djnz	dskloop
+	ret
+
+;=====================
+; Program starts here
+;=====================
+
+start:
+	; 8080 code only for now ...
+
+	ld	hl,0		; Save stack pointer
+	add	hl,sp
+	ld	(stack),hl
+	ld	sp,stack
+	jp	sysCheck	; Test environment
+
+	; Z80 code is allowed from now on
+
+cpm3:
+	bdos	loginV		; Logged in drives to HL
+	ld	(loggedIn),hl	; Save for system restoration
+	ld	e,0		; Set terminator for string output BDOS calls
+	bdos	delim		; (Default is $, we want nul.)
+	call	hello		; Sign on message
+	call	helpchk		; Check for and print help message
+	call	optchk		; Process options, build file name table
+	ld	de,crlf		; New line
+	bdos	pstring
+	call	getDisks	; Locate all the active discs
+	call	find		; Do the searches
+	call	bye		; Sign off message
+
+exit:
+	ld	hl,scratch+2	; Restore free memory pointer
+	ld	(scratch),hl	;  to its original value
+	ld	hl,(stack)	; Get CCP return address
+	ld	sp,hl
+	ret
+
+;-----------------------------------------------------------------------------
+
+	defs	64		; Minimum 32-level stack
+stack:	defs	2
+
+FNtab:	defs	maxFN * FNlen	; File name table
+
+scratch:
+	defw	$+2		; Pointer to free memory
+
+;-----------------------------------------------------------------------------
+; Some code and messages which are used once at startup and which can then be
+; overwritten.
+;
+; This saves 300+ bytes but it precludes restarting the program in memory.
+; If that facility is considered important then just move the two preceding
+; lines, i.e. the declaration and definition of "scratch", to the end of the
+; program.
+;-----------------------------------------------------------------------------
+
+;---------------------------------------------------------
+; Check the environment in which this program is running.
+;
+; Exit if it is not a Z80 running CP/M 3.x.
+;---------------------------------------------------------
+
+sysCheck:
+	sub	a		; Test for Z80
+	jp	po,Z80
+	ld	de,needZ80
+	bdos	pstring
+	jp	exit
+Z80:
+	bdos	cpmver		; Ensure that this is CP/M 3.x
+	cp	30h
+	jp	nc,cpm3
+	ld	de,need3
+	bdos	pstring
+	jp	exit
+
+;--------------------
+; Announce ourselves
+;--------------------
+
+hello:	ld	de,signon
+	bdos	pstring
+	ret
+signon:
+	defb	cr,lf,'File Finder v1.0 - 2012.08.25 - Jon Saxton',cr,lf,lf,0
+need3:
+	defb	cr,lf,lf,tab,'This program needs CP/M 3.x',cr,lf,'$'
+needZ80:
+	defb	cr,lf,lf,tab,'This program needs a Z80 or equivalent CPU'
+	defb	cr,lf,'$'
+helpmsg:
+	defb	cr,lf
+	defb	'Searches all drives and user areas for requested'
+	defb	' files.',cr,lf
+	defb	'Several files can be requested at the same time:',cr,lf,lf
+	defb	'A6>FF AFN1 AFN2 AFN3 ...'
+	defb	cr,lf,lf,lf,0
+
+	end
+

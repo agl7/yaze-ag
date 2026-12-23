@@ -1,0 +1,18 @@
+
+--> FILE:  DISKSORT.COM		CRC = E0 76
+--> FILE:  ECHO    .COM		CRC = BA 69
+--> FILE:  R       .COM		CRC = 85 F3
+--> FILE:  SPL     .COM		CRC = 2D E6
+--> FILE:  W       .COM		CRC = C2 9C
+--> FILE:  CHAT    .Z80		CRC = C0 40
+--> FILE:  DISKSORT.MSG		CRC = 73 ED
+--> FILE:  ECHO    .Z80		CRC = 99 A9
+--> FILE:  MAKERW  .SUB		CRC = 2D D3
+--> FILE:  RECV    .Z80		CRC = 0E 25
+--> FILE:  RW      .TXT		CRC = 6D CB
+--> FILE:  SETXFL  .MAC		CRC = C2 FF
+--> FILE:  SPLERROR.DAT		CRC = 85 DE
+--> FILE:  SPLRTLB .REL		CRC = DD B7
+--> FILE:  YBIOS   .MAC		CRC = 1D 27
+--> FILE:  YREAD   .SPL		CRC = 9F 44
+--> FILE:  YWRITE  .SPL		CRC = DB A6

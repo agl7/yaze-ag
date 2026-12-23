@@ -1,0 +1,145 @@
+	name	'BIOSMOD'
+	title	'Direct BIOS Calls From PL/I-80 for CP/M 3.0'
+;
+;***********************************************************
+;*                                                         *
+;*	bios calls from pl/i for track, sector io          *
+;*                                                         *
+;***********************************************************
+	public	settrk	;set track number
+	public	setsec	;set sector number
+	public	rdsec	;read sector
+	public	wrsec	;write sector
+	public	seldsk	;select disk & return the addr(DPH)
+	public	sectrn	;translate sector # given translate table
+	public  bstdma	;set dma
+;
+;
+	extrn	?boot		;system reboot entry point
+	extrn	?bdos		;bdos entry point
+;
+;	utility functions
+;
+;***********************************************************
+;***********************************************************
+;*                                                         *
+;*       general purpose routines used upon entry          *
+;*                                                         *
+;***********************************************************
+;
+;
+getp2:	;get single word value to DE
+	LD	E,(HL)
+	INC	HL
+	LD	D,(HL)
+	INC	HL
+	PUSH	HL
+	EX	DE,HL
+	LD	E,(HL)
+	INC	HL
+	LD	D,(HL)
+	POP	HL
+	RET	
+;
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+settrk:	;set track number 0-76, 0-65535 in BC
+	;1-> track #
+	CALL	getp2
+	EX	DE,HL
+	LD	(BCREG),HL
+	LD	A,0ah
+	JP	gobios
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+setsec:	;set sector number 1 - sectors per track
+	;1-> sector #
+	CALL	getp2
+	EX	DE,HL
+	LD	(BCREG),HL
+	LD	A,0bh
+	JP	gobios
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+rdsec:	;read current sector into sector at dma addr
+	;returns 	0 if no errors
+	;		1 non-recoverable error
+	LD	A,0dh
+	JP	gobios
+;***********************************************************
+;*                                                         *
+;***********************************************************
+wrsec:	;writes contents of sector at dma addr to current sector
+	;returns	0 errors occured
+	;		1 non-recoverable error
+	CALL	getp2
+	EX	DE,HL
+	LD	(BCREG),HL
+	LD	A,0eh
+	JP	gobios
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+;
+seldsk:	; selects disk
+	CALL	getp2
+	LD	A,E
+	LD	(BCREG),A
+	LD	A,9
+	JP	gobios
+;
+;***********************************************************
+;*                                                         *
+;***********************************************************
+;
+sectrn:	;translate sector #
+	CALL	getp2
+	EX	DE,HL
+	LD	(BCREG),HL
+	EX	DE,HL
+	CALL	getp2
+	EX	DE,HL
+	LD	(DEREG),HL
+	LD	A,10h
+	JP	gobios
+;
+bstdma:	;set dma
+	CALL	getp2
+	EX	DE,HL
+	LD	(BCREG),HL
+	LD	A,0ch
+;	jmp	gobios
+;
+;***********************************************************
+;***********************************************************
+;***********************************************************
+;*                                                         *
+;*       call BDOS					   *
+;*                                                         *
+;***********************************************************
+;
+;
+gobios:	
+	LD	(FUNC),A	;load BIOS function #
+	LD	HL,FUNC
+	EX	DE,HL		; address of BIOSPB in DE
+	LD	C,032h		; BDOS function 50 call
+	JP	?bdos
+;
+;
+BIOSPB:	DEFW	FUNC
+FUNC:	DEFB	0
+AREG:	DEFB	0
+BCREG:	DEFW	0
+DEREG:	DEFW	0
+HLREG:	DEFW	0
+;
+	end	
+

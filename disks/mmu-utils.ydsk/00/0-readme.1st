@@ -1,0 +1,16 @@
+
+Some Test utilites for the MMU in yaze-ag.
+
+Use them only under Superdos (CP/M 2.2) because this utilities manipulates
+the MMU.
+
+You can start Superdos (a CP/M 2.2 replacement) with the bootfile yaze.boot
+
+	with
+
+	yaze -l -1 -b yaze.boot
+
+
+15 January 2002
+Andreas Gerlich
+

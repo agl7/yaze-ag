@@ -1,0 +1,22 @@
+
+--> FILE:  BIRTHDAY.COM		CRC = 6F C0
+--> FILE:  CHKDSK  .COM		CRC = B0 0A
+--> FILE:  CRCX    .COM		CRC = 5F 12
+--> FILE:  EXZ80ALL.COM		CRC = F2 DB
+--> FILE:  EXZ80DOC.COM		CRC = AF B1
+--> FILE:  MD5SUM  .COM		CRC = 10 CB
+--> FILE:  SUBMIT  .COM		CRC = F3 08
+--> FILE:  XD      .COM		CRC = 28 0B
+--> FILE:  0-CONTNT.TXT		CRC = 0E B9
+--> FILE:  0-README.DE 		CRC = E4 C0
+--> FILE:  0-README.EN 		CRC = 5B D1
+--> FILE:  BIRTHDAY.MOD		CRC = C2 91
+--> FILE:  ECZ80ALL.LIB		CRC = B6 94
+--> FILE:  ECZ80DOC.LIB		CRC = 7A 51
+--> FILE:  EX      .MAC		CRC = 53 B5
+--> FILE:  EX      .Z80		CRC = 53 B5
+--> FILE:  EXCONFIG.LIB		CRC = B6 94
+--> FILE:  MD5SUMS .   		CRC = 98 24
+--> FILE:  PROFILE .SUB		CRC = DE E4
+--> FILE:  TESTEXAL.SUB		CRC = AE 34
+--> FILE:  YAZEDOC .SUB		CRC = 17 4E

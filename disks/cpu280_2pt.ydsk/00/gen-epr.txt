@@ -1,0 +1,17 @@
+
+- cpm3.sys erzeugen (make sys oder sys2p)
+
+- Loader zerzeugen (make ldr)
+
+- EPROMdatei erzeugen "GENEPR.COM"
+	Als Input:
+	CPM3.SYS
+	CCP.com
+	loader.cim
+	
+- aufteilen fuer zwei EPRoms
+	"split16 system.epr"
+
+Dann "SYSTEM.EVN" und "SYSTEM.ODD"
+brennen mit prom.com.
+

@@ -1,0 +1,22 @@
+	.Z80
+
+CPM	EQU	0005H	
+	ENTRY	BDOSA
+	
+;	PROCEDURE BDOSA(WORD function, input);	EXTERNAL;
+;	result of call is returned in <HL> as <L> = <A>, <H> = 0 
+BDOSA:	POP	HL		; <HL> := return address
+	POP	DE		; <DE> := input
+	EX	(SP),HL		; <HL> := function, return address on stack
+	LD	C,L		; load function code
+	PUSH	IX		; sometimes the BDOS modifies <IX>
+				; SPL assumes no change
+	CALL	CPM		; execute CP/M BDOS function
+	POP	IX		; restore <IX>
+	LD	L,A		; <L> := <A>, return value of BDOS call
+	XOR	A		; SPL expects <A> to be cleared
+	LD	H,A		; <H> := 0, higher part is 0
+	RET
+
+	END
+

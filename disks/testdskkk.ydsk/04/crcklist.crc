@@ -1,0 +1,13 @@
+
+--> FILE:  ZPATCH  .COM		CRC = 8E D8
+--> FILE:  ZSM     .COM		CRC = 20 0A
+--> FILE:  -READ   .ME 		CRC = 9D 72
+--> FILE:  QT-A580 .O  		CRC = 76 1B
+--> FILE:  QT-A580 .Z  		CRC = B4 9D
+--> FILE:  QT43EFX1.Z  		CRC = 34 D4
+--> FILE:  QT43EFX2.ARK		CRC = 4F A4
+--> FILE:  QT43EFX2.Z  		CRC = AA FC
+--> FILE:  QTERM43E.BUG		CRC = 35 6F
+--> FILE:  READ    .ME 		CRC = 5E 43
+--> FILE:  SEND    .Z  		CRC = 9C A4
+--> FILE:  VERSION .I  		CRC = 5D B8

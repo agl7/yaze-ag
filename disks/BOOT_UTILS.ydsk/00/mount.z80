@@ -1,0 +1,38 @@
+	title	'Transfer control to the yaze system monitor'
+; Only expect this command to work when running under Yet Another Z80
+; Emulator (yaze).  It will halt a real Z80.
+	.z80
+
+	aseg
+	org	100h
+
+gomon:	halt		;  stop normal emulation
+	db	0feh	;  code which calls monitor
+cmd:			;  space for command
+
+	db	'mount'
+	db	0	;  end of command string
+
+; never necessary because the @MEDIA Falg in SCB and the MEDIA-Flag in the
+; DPHs are used.
+;	ld	de,0ffffh ; all drives 
+;	ld	c,37	;  reset drives in case of mount/dismount etc.
+;	call	5	;  bdos call
+
+
+	ld	hl,(1)	; get adress of wboot (in bios)
+	;
+	dec	hl
+	dec	hl	; hl points to the adress of the boot routine in bios
+	ld	a,(hl)	; get low byte of adress
+	inc	hl
+	ld	h,(hl)	; get high byte of adress
+	ld	l,a
+	inc	hl	; hl++ to point to the routine after the RET
+	call	jmphl
+	jp	0
+	;
+jmphl:	jp	(hl)	; call y_cpm3init in yaze-ag
+
+	end
+

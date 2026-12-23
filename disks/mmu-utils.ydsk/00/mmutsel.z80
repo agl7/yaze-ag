@@ -1,0 +1,47 @@
+	title	'Transfer control to the yaze system monitor'
+; Only expect this command to work when running under Yet Another Z80
+; Emulator (yaze).  It will halt a real Z80.
+	.z80
+
+	maclib	yazebios
+
+	aseg
+	org	100h
+
+	ld	de,0ffffh	; all drives 
+	ld	c,37		;  reset drives in case of mount/dismount etc.
+	call	bdos		;  bdos call
+
+	ld	a,(80h)
+	cp	a,02
+
+	jp	nz,prmmu
+
+selmmutab:
+	ld	a,(82h)		; get parameter
+;	and	a,00000111b	; select only 0 - 7
+	and	a,00001111b	; select only 0 - 15
+
+	halt			; call yaze-bios
+	db	y_mmutselw	; func.: MMUtable selectieren
+
+	nop
+
+;	cp	a,0ffh	
+;	jp	z,fin		; A=FFh ? --> finish (nothing print)
+;
+prmmu:	halt
+	db	y_printmmu	; func,: print mmutable
+
+	nop
+
+fin:	; ret
+
+	halt
+	db	1		; reboot (yaze)
+	nop
+
+	jp	boot		; reboot
+
+	end
+

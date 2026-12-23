@@ -1,0 +1,600 @@
+
+                    The QTERM Telecommunications Program
+
+                            by David Goodenough
+
+                       (DOC file edited by Jay Sage)
+
+
+Basic Philosophy
+================
+
+
+   QTERM differs in a fundamental way from all other CP/M telecommunicationç
+programs that you may be familiar with, such as MODEM7, IMP, or MEX.  Thoseç
+programs all have two modes of operation, commonly called command mode andç
+terminal mode.  In command mode, the user is talking to his own computer; inç
+terminal mode he is talking to the remote computer to which he is connected.
+
+   Command mode is used to control the local computer.  Commands are usedç
+for many purposes.  Here are a few examples: to specify the data rate (baudç
+rate) of operation, to place a call, to send or receive a file, to open aç
+capture file to record the remote session.  There are also commands thatç
+tell the program to enter terminal mode.
+
+   Terminal mode is used to operate the remote computer, and the keystrokesç
+entered by the user are sent to the modem for transmission to the remoteç
+computer.  Only a small number of special keyboard entries are interpretedç
+as local commands.  These sequences are sometimes called escape sequences,ç
+because they escape temporarily from the normal mode of interpretation.  Oneç
+such sequence will always be implemented -- the one that takes one out ofç
+terminal mode and back to command mode -- but there may be others.
+
+   QTERM HAS ONLY ONE MODE OF OPERATION: TERMINAL MODE.  All of the thingsç
+that other telecommunication programs do in command mode, QTERM doesç
+directly from terminal mode.  You can think of QTERM as having extended theç
+escape sequences to include all of the functions that other programs performç
+in command mode, and we will refer to these as QTERM commands.
+
+
+
+Operation of QTERM
+==================
+
+
+   If QTERM is invoked with no arguments, it starts up, and after signing onç
+you are immediately connected with the modem.  If a file name is provided asç
+an argument on the command line, it is assumed to be a chat script.  Chatç
+scripts are described below under the 'X' command and in detail in aç
+separate documentation file (QTCHAT.DOC).  In simplest terms, a chat scriptç
+is a file containing a stream of characters that are interpreted by QTERMç
+much as if the user typed them directly from the console.  On completion ofç
+the chat script, command passes to the user in normal, terminal-modeç
+operation.
+
+   All file specifications in QTERM can be entered with an optionalç
+drive/user or DU: prefix.  For example, "B3:CHAT.XYZ" indicates a file inç
+user area 3 on drive B:.  Either the drive or the user may be specifiedç
+alone.  Thus "A:FOO.FOO" and "7:BAR.BAR" are both acceptable; anything notç
+given explicitly defaults to the value of the currently logged area.
+
+   All special actions are initiated by typing what we will refer to as theç
+escape character.  We will indicate this character as '<esc>'; it should notç
+be confused with the ASCII character ESC that can be typed from theç
+keyboard.  As delivered, QTERM's escape character is set to control≠
+backslash.  However, it can be changed in QTERM's patch file (see QTERM.PATç
+for details).  What happens next is determined by the character typed afterç
+the escape character.  While in this discussion we show all letters in upperç
+case, lower case works equally well: "<esc> b" and "<esc> B" are equivalent.
+
+   At several places in QTERM it is necessary to indicate control charactersç
+and other "non-printing" characters in a visible mode.  To accomplish this,ç
+a special sequence of characters is used, much like those used in the Cç
+programming language.  The first character is a backslash '\', and it isç
+followed by one or more additional characters to define the desired non≠
+printing character.  The following special characters are provided:
+
+		\r	carriage return (0x0d)
+		\n	linefeed (0x0a)
+		\t	tab (0x09)
+		\b	backspace (0x08)
+		\e	ASCII ESC (0x1b)
+		\k	break
+		\d	delay
+
+The meanings of the first five are clear.  The '\k' sequence in a stringç
+sent to the modem causes a break to be issued, and '\d' causes a delay ofç
+two seconds when used in a chat script.
+
+   In addition, an extended mechanism is provided for indicating arbitraryç
+characters.  The backslash can be followed by up to three octal digits toç
+send the character with that ASCII representation.  Thus '\177' would send aç
+delete, and '\003' or '\3' would send a control-C.  Hexadecimal notation canç
+also be used by starting the number (up to two hex digits) with 'x'.  Thusç
+'\x7f' would again send a delete, and '\xd' could be used in place of '\r'ç
+to send a carriage return.  The rule for determining how many characters areç
+used when scanning an octal or hex number is as follows: stop after (1)ç
+reading three (octal) or two (hex) digits after the leadin or (2)ç
+encountering a character that is not a digit in that number base.
+
+   Typing the leadin character twice sends a single copy of it to the modem. ç
+This is also true of the command escape character.
+
+
+
+QTERM Command Sequences
+=======================
+
+
+   As we indicated earlier, QTERM is controlled by entering an escapeç
+sequence comprising the special escape character followed by one additionalç
+character.  The complete set of escape commands is listed first for easyç
+reference, and then their functions are discussed in some detail.
+
+		<esc> ?		help
+		<esc> I		information display
+
+		<esc> .		send break
+		<esc> ,		hang up
+		<esc> B		baud rate and mode
+		<esc> E		echo to remote
+		<esc> H		half duplex
+		<esc> J		junk control characters
+		<esc> L		linefeed transmit
+		<esc> M		bit-7 mask
+		<esc> V		VT100 emulation
+		<esc> W		split-window mode
+
+		<esc> C		open catch file
+		<esc> Y		toggle catch recording
+		<esc> Z		close catch file
+
+		<esc> D		directory
+		<esc> N		log new DU:
+		<esc> O		output to printer
+		<esc> P		'print' file to remote
+		<esc> T		type file locally
+		<esc> U		invoke user function
+
+		<esc> R		receive file using protocol
+		<esc> S		send file using protocol
+
+		<esc> K		program function key
+		<esc> 0..9	invoke function key
+
+		<esc> X		execute chat script
+
+
+
+--------------------------  Information Commands  --------------------------
+
+
+? -- Print help:
+----------------
+
+   QTERM provides a brief synopsis of the available commands.
+
+
+I -- Print status information:
+------------------------------
+
+   This prints a summary of QTERM's current state, showing the values of theç
+various toggles and delays, what the current drive and user are, etc.
+
+
+
+-------------------  Modem and Program Operating Modes  --------------------
+
+
+. -- Send a break:
+------------------
+
+   If QTERM has been patched to do it, this will transmit a tenth of aç
+second break.
+
+
+, -- Hang up modem:
+-------------------
+
+   This is done by deactivating DTR for a short time, which causes mostç
+modems to hang up.  QTERM has to be patched to do this.  Alternatively, ifç
+your modem doesn't respond to DTR, it is possible to have QTERM transmit aç
+hangup string, such as the "<delay> +++ <delay> ATH0" required by a HAYESç
+compatible modem.  See the patch documentation for details.
+
+
+B -- Change baud rate and mode:
+-------------------------------
+
+   You will be prompted to enter a control string, which must have theç
+following form (the meaning of each term will be explained below):
+
+                nnnn mmm -d1 d2 d3 +pr
+                (--) (-) (-------) (-)
+                 |    |      |      |
+        term 1 --+    |      |      |
+        term 2 -------+      |      |
+        term 3 --------------+      |
+        term 4 ---------------------+
+
+   Not all four terms shown need be present, but whichever terms are presentç
+must be in the order shown.  The '-' and '+' terms with their associatedç
+data are options, and they may be given alone (without the 'nnnn' and 'mmm'ç
+terms).  Asterisks ('*') may be used as placeholders when some data is to beç
+left unchanged (such as when 'mmm' is to be given without specifying a newç
+value for term 1 or when giving value 'd2' without given a new value forç
+'d1'.  Examples will be given later.
+
+   The term 'nnnn' is a number specifying the baud rate.  Up to eightç
+options may be available: 300, 600, 1200, 2400, 4800, 9600, 19200, andç
+38400.  Which of these are supported depends on your overlay patch.
+
+   The term 'mmm' is a byte format specifier made up of three characters. ç
+The first must be '7 ' or '8' to specify the number of data bits; the secondç
+'E', 'O', or 'N' (case insensitive) for even, odd, or no parity; and theç
+third '1' or '2' for the number of stop bits.
+
+   Here are some specific examples:
+
+	1200		change to 1200 baud leaving the mode as is
+	300 8n1		switch to 300 baud, and select 8 data bits, no
+			parity, and 1 stop bit
+	* 7E2		change the format to 7 data bits, even parity, and
+			2 stop bits, while leaving the baud rate alone
+
+   The '-' option allows one to specify three delay constants, and the '+'ç
+option allows one to specify the characters used to enable and disableç
+character transmission from the remote system.  If both the '-' and '+'ç
+options are used, then the '-' specification must come first.
+
+   The '+' option changes the characters that QTERM will use for flowç
+control.  When a system is sending text that QTERM is saving in a file,ç
+QTERM needs to be able to stop the remote system from sending when QTERM'sç
+buffer fills up and it needs to write its contents out to disk.  QTERM'sç
+default values are ^S (control-S) and ^Q (control-Q), which most systemsç
+recognize, but for the few systems that use other characters, this optionç
+allows them to be changed.
+
+   Following the '+' should be EXACTLY TWO CHARACTERS (no spaces allowed,ç
+unless a space is what you want to use for the character).  The firstç
+becomes the "stop" or "pause" character, and the second the "start" orç
+"resume" character.  These characters can be '\' escapes if needed.  Hereç
+are two examples, the second of which is QTERM's default setting:
+
+	+S.		use upper case S to pause and '.' to resume
+	+\x13\x11	use ^S (13 hex, 19 decimal) to pause and
+			^Q (11 hex, 17 decimal) to resume
+
+   If the '-' option is used, it should be followed by from one to threeç
+numbers separated by spaces (spaces are also allowed between the '-' and theç
+first number).  The first is a delay in seconds after the "stop" characterç
+discussed above is sent.  This delay allows for the time it takes the remoteç
+system to respond to the request for a pause.  QTERM starts up with oneç
+second of delay.  Specifying  a value of 0 would turn off all delay, butç
+this is not recommended; very few systems will respond instantly.
+
+   The second number is a delay in milliseconds between characters sentç
+using the "<esc> P" command (see below).  Note that this time is the timeç
+between the START of one character and the START of the next, not the timeç
+between the end of one and the start of the next.  For example, at a baudç
+rate of 1200, each character takes about 8 milliseconds to transmit.  Withç
+the delay set to to 15 milliseconds, there would be 7 additionalç
+milliseconds of idle time between characters.
+
+   Often, additional delay is required at the end of each line ofç
+transmission (i.e., after a carriage return is sent).  This delay isç
+specified (in milliseconds) by the third number.
+
+   Note that it is possible to selectively set these values; as elsewhere inç
+the control pattern, an asterisk can be used as a place holder.  Forç
+example, "-* 20" would leave the stop delay alone, set the character delayç
+to 20 milliseconds, and leave the end-of-line delay alone.
+
+   Here are some more examples:
+
+	1200 - * 15 500		change to 1200 baud, leave mode unchanged,
+				and set the character delay to 15 ms and the
+				line delay to 500 ms (no change to pause
+				delay)
+
+	- 2 +S.			Set the pause character to 'S' and the
+				resume character to '.', with a delay of
+				2 s (240 characters at 1200 baud) after
+				sending the pause code before writing to
+				disk
+
+   A word of warning: although QTERM always reports that the requestedç
+changes to the baud rate and communication parameters have been made, theyç
+will only happen in fact if the necessary code is provided in the overlayç
+patch.
+
+
+E -- Toggle echo to remote:
+---------------------------
+
+   This toggles echo to the remote system.  Echo-to-remote will most likelyç
+be used when the remote system is another terminal or computer emulating aç
+terminal, such as when you are chatting with a friend.  When active, itç
+causes all characters received by QTERM from the modem to be re-transmittedç
+back to the modem.  Your computer thus acts in the way most remote computersç
+act when communicating in full duplex mode.
+
+   NOTE: you must make sure that both computers are not in echo-to-remoteç
+mode, as that will cause an infinite loop.  Once the first character isç
+sent, it will be echoed continuously from machine to machine.  If thisç
+happens, you can break the loop by entering "<esc> E" to toggle echo modeç
+off.
+
+
+H -- Toggle half duplex:
+------------------------
+
+   When in half-duplex mode, all characters typed locally are echoed to theç
+screen.
+
+
+J -- Junk control characters:
+-----------------------------
+
+   This causes QTERM to discard all control characters received from theç
+remote system that are not considered important.  Important controlç
+characters are: carriage return (0x0d), linefeed (0x0a), backspace (0x08),ç
+and tab (0x09).  With this toggle set, if the remote system is sendingç
+characters with the MSB (most significant bit) set and bit 7 masking is notç
+enabled (see 'M'), then all characters with bit 7 set will also beç
+discarded.
+
+
+L -- Toggle linefeed transmit for 'P':
+--------------------------------------
+
+   When the 'P' command is used to transmit a stream of characters from aç
+file to the remote system, it normally transmits all useful characters,ç
+i.e., all printable ASCII characters from ' ' (space) to '~', tabs, andç
+carriage returns.  This toggle enables the transmission of linefeeds forç
+cases where it is needed.  QTERM's default is not to transmit linefeeds.
+
+
+M -- Toggle bit 7 mask:
+-----------------------
+
+   When this is enabled, all characters received from the remote have theç
+most significant bit stripped.  This may be useful when QTERM is running inç
+8n1 mode (8 bits, no parity) but the remote is transmitting in 7e1 (7 bits,ç
+even parity) mode, in which case the top bit will contain parity.  Manyç
+computers ignore this bit, but if yours does not, "<esc> M" will cure theç
+problem.
+
+
+V -- Toggle VT100 emulation:
+----------------------------
+
+   If the local terminal supports the clear-to-end-of-line and clear-to-end≠
+of-screen functions, then QTERM can make it emulate a VT100 terminal.  Thisç
+emulation is limited, but it is good enough to be useful in many cases. ç
+Fancy VT100 functions, such as alternate character sets, are not recognized,ç
+and all the display attribute commands are mapped to the single highlightç
+mode encoded in QTERM's patch area.
+
+
+W -- Toggle split-window mode:
+------------------------------
+
+   In split-window mode, QTERM puts the characters it sends and theç
+characters it receives into two separate windows.  This can be useful whenç
+using QTERM to communicate with another communication program running inç
+terminal mode, because it keeps what is typed on the keyboard separate fromç
+what is received from the remote system.
+
+   After the "<esc> W" command is entered, QTERM prompts for window size. ç
+There are two options: 'b' (big) or 's' (small).  These refer to the receiveç
+window in the lower part of the screen.  When small, the screen is splitç
+exactly in half: 11 lines for both send and receive.  Big mode makes theç
+receive window 18 lines deep; the send window is only 4 lines at the top ofç
+the screen.  This will be useful when far more text is being received thanç
+is being sent.  This feature requires that the insert-line and delete-lineç
+screen sequences be specified (see QTERM.PAT for details). 
+
+
+
+--------------------------  Catch File Commands  ---------------------------
+
+
+C -- Open an input catch file:
+------------------------------
+
+   This prompts for a filename and then opens that file for output.  Allç
+subsequent data received from the modem port will be written to the file.
+
+
+Y -- Toggle catch file recording:
+---------------------------------
+
+   The first "<esc> Y" keeps the output catch file open but temporarilyç
+disables recording of data.  A second "<esc> Y" will re-enable capture ofç
+data.
+
+
+Z -- Close catch file:
+----------------------
+
+   This closes the output file and disables data capture until another catchç
+file is opened.
+
+
+
+-------------------  Operating System Related Commands  --------------------
+
+
+D -- Display local directory:
+-----------------------------
+
+   This prompts for a single CP/M wildcard file specifier and then lists allç
+files that match.  An empty filename is assumed to be '*.*'.  This optionç
+will only work with CP/M-2.2 and compatible systems; it is disabled underç
+CP/M 3.0.  When the file names are being printed to the screen, QTERM willç
+stop after each screenful (23 lines).  Hitting return will print a singleç
+additional line; any other key will print a full page.
+
+
+N -- New default drive and user:
+--------------------------------
+
+   This will prompt and allow entry of a drive/user specification (e.g.,ç
+'A7:' or 'B14:' or 'C:' or '9:').  The designated area then becomes theç
+default for all file operations.  [Note: it is permitted to use the CP/Mç
+BDOS functions to set drive and user during the entry hook code (seeç
+QTERM.PAT).  If the entry code selects D2: and all scripts are on D2:, justç
+entering "QTERM SCRIPT" at the CP/M prompt would find SCRIPT on D2:.  After the entry hook code, QTERM makes a note of where it is (e.g., D2: in theç
+above example).  When a chat script is invoked with the 'X' command, QTERMç
+will first look in the area given explicitly or implied by the currentlyç
+logged area.  If that fails to locate the file, then QTERM will take aç
+second look in the drive/user area as saved after the entry hook.  Theç
+rationale behind this is to place all chat scripts in one place.  Then oneç
+can subsequently move the default around (see the '!' section of chatç
+scripts), or 'N' commands can be used to move around, and QTERM can stillç
+find the scripts in the area it noted.]
+
+
+O -- Toggle output to the printer:
+----------------------------------
+
+   This simply toggles a switch that causes all data received to beç
+transmitted to the printer.
+
+
+P -- Print a file to remote:
+----------------------------
+
+   This prompts for a filename and then transmits that file to the remote system as a character stream.  While this transfer is in progress, theç
+keyboard is ignored, except that typing control-X will cancel the transfer. ç
+Note that the 'L' command may come in handy with this command (check howç
+your remote system behaves).
+
+
+T -- Type a local file:
+-----------------------
+
+   This prompts for a filename and then prints that file to the screenç
+locally.  While this is in progress, a control-X will cancel it.  Typingç
+control-S will pause the output until another character is entered.  If thisç
+character is control-X, the output will be aborted; any other character willç
+allow the printout to resume.
+
+
+U -- Invoke user function:
+--------------------------
+
+   QTERM can be patched to include a user-defined function, and this is theç
+command to invoke it.  This subroutine can be used for any purpose required. ç
+For example, keyboard mapping can be enabled, or some special screenç
+sequence can be printed.  The patch documentation provides information onç
+how to patch this into QTERM and also explains how it is possible to promptç
+for information from within this subroutine.
+
+
+
+-----------------------  Protocol File Transmission  -----------------------
+
+
+R -- Receive a file using protocol:
+-----------------------------------
+
+   This option prompts for a mode and optional receive-file information. ç
+XMODEM and Kermit are both supported.  Respond with 'K' to go into Kermitç
+receive or 'X' to go into XMODEM receive.  Normally, files are received onç
+the current default drive.  However, if you include a DU: specifier afterç
+the protocol specifier (e.g., "k b7:"), files will be received in theç
+specified area.  If XMODEM is being used in batch mode, the file names areç
+sent as part of the transmission.  For non-batch transfers, you may specifyç
+a filename here.  If none is give, a default filename will be used (theç
+default file names are "--XFER--.001", "--XFER--.002", etc. in sequence).
+
+   A space MUST be present between the 'k' or the 'x' and the filename/DU:ç
+specification.  Normally, QTERM is silent; however, if an 'a' option isç
+given immediately after the 'x' or 'k' (as in "ka c4:"), QTERM will alertç
+you on termination of the transfer by ringing the terminal bell.  While theç
+transfer is in progress, a control-X will abort it.
+
+
+S -- Send a file using protocol:
+--------------------------------
+
+   You will be prompted for a mode and file list.  The response should be "kç
+filelist ...." or "x filelist ....", where "filelist ...." is a list of CP/Mç
+file specifiers (wildcards are permitted).  File specifiers are separatedç
+from one another and from the protocol letter by spaces.
+
+   There are options that can be given immediately following the protocolç
+letter (with no spaces).  For Kermit, the only option available is 'b', toç
+force binary mode.  Kermit usually sends files in text mode, i.e., control-Zç
+(0x1a) is taken as end of file.  If you want to transfer a binary file,ç
+specify the mode as 'kb'.  Kermit transfers will attempt to use both high-bit quoting and repeat character packing for sending.
+
+   XMODEM has the following options:
+
+	b	use XMODEM batch (also known as MODEM7 batch mode)
+	y	use Ymodem batch mode
+	k	use 1K packets
+
+The 'k' option can be used in combination with either of the other twoç
+options.  Here are the various combinations and the conventional names forç
+the transfer modes:
+
+	xyk	true YMODEM (known sometimes as YMODEM batch)
+	xk	XMODEM 1K (sometimes incorrectly called YMODEM)
+	xy	YMODEM batch, but forces 128 byte packets
+	xbk	MODEM7 batch mode, but with 1K packets
+
+As with protocol reception, file sending normally proceeds in silence;ç
+however, if an 'a' option (e.g., "xkya 4:*.txt") is included, QTERM willç
+ring the bell on completion.  Again as with file receiving, a control-X willç
+abort the transfer.
+
+   Other than the protocol character ('x' or 'k'), which must appear first,ç
+the option characters may be given in any order.  Thus "xkya" and "xayk" areç
+equivalent.
+
+
+
+-------------------------  Function Key Commands  --------------------------
+
+
+K -- Program a function key:
+----------------------------
+
+   Strings can be associated with the ten number keys.  The "<esc> K"ç
+function prompts for a function key definition, which takes the form:
+
+		#<string>
+
+where '#' is the key number ('0' to '9'), and <string> is the string ofç
+characters to be sent if that function key is invoked.  The maximum stringç
+length is 14 characters; any characters beyond that number are truncated. ç
+Backslash sequences can be used to specify non-printing characters.  See theç
+description in the section on chat scripts for a full explanation of what isç
+available.
+
+   Normally, function key strings are transmitted at full speed.  However,ç
+if an 's' precedes the key number, a one-tenth second delay will beç
+introduced between characters.
+
+   Here are a few example definitions:
+
+	s2hello\r		program function key 2 to
+				send "hello<CR>" slowly
+	3userid = 17\e		program function key 3 to send
+				"userid = 17<ESC>" at full speed
+
+
+0..9 -- Send function key string:
+--------------------------------
+
+   After "<esc> K" has been used to define the function keys, "<esc> 0",ç
+"<esc> 1", etc. will activate the function key, causing the string itç
+contains to be sent.  Note that if a function key string contains the QTERMç
+<escape> character, it will NOT invoke the QTERM function in question. ç
+QTERM functions can be invoked only directly by the user or from chatç
+scripts.
+
+
+
+------------------------------  Chat Scripts  ------------------------------
+
+
+X -- Activate a chat script:
+----------------------------
+
+   This prompts for a filename.  Then it reads the file and carries out theç
+commands in the specified chat script.  Following the filename can beç
+parameters for use in the script, much as SUBMIT.COM allows parameters to beç
+passed to a SUB file.  If a chat script is given to QTERM as a command lineç
+argument when it is invoked from the CP/M prompt, then any additionalç
+arguments on the command line will become the parameters to the chat script.
+
+   A chat script is a means for getting QTERM to perform many tasks --ç
+complex or simple -- completely automatically.  These tasks can includeç
+sending and receiving text, dialing the phone, connecting and logging in toç
+remote systems, and so on.  A companion file, QTCHAT.DOC, explains theç
+workings of chat scripts in detail.
+                                                                      

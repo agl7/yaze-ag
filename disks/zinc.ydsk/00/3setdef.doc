@@ -1,0 +1,18 @@
+3SETDEF v3.1.1                                           John Elliott, 7-3-2001
+===============================================================================
+
+  3SETDEF is a drop-in replacement for the CP/M Plus SETDEF utility. It has the
+following features:
+
+* Program is 2k in size; original CP/M SETDEF is 5k.
+* Support for user-selectable date formats, as introduced in the Year 2000
+ fix to CP/M Plus. 
+
+To select date entry format, use:
+
+3SETDEF [US]    - US  mm/dd/yyyy date format
+3SETDEF [UK]    - UK  dd/mm/yyyy date format
+3SETDEF [ISO]   - ISO yyyy-mm-dd date format
+
+The chosen date format will be used by ZINC programs and by the Year 2000
+compliant versions of the CP/M Plus utilities.

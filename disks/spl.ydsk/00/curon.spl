@@ -1,0 +1,16 @@
+PROGRAM CursorOn;
+
+PROCEDURE BDOS(WORD function, input);   EXTERNAL;
+
+CONST
+    esc			= 27;
+    printStringCmd	= 09h;  { CP/M funtion }
+
+BYTE cursorOn = (esc:[1],'[?25hCursor ON!$');
+
+BEGIN
+
+    BDOS(printStringCmd, @cursorOn);
+
+END CursorOn.
+

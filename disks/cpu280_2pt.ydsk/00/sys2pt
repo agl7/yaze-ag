@@ -1,0 +1,66 @@
+; MAKE-File f}r Erzeugen des CPU280-BIOS und Systems, TR 950122
+;
+; Zun{chst grunds{tzlich SYSTEM nach OPTIONS kopieren.
+;
+options.lib : system2p.lib
+  pip options.lib=system2p.lib
+gencpm.dat : gencpm2p.dat
+  pip gencpm.dat=gencpm2p.dat
+;
+; Einzelne Module konvertieren und assemblieren
+;
+kernel.rel : kernel.280 z280equ.lib cpu280.lib system2p.lib
+  pre280 kernel
+  slr180 kernel/muf
+  era kernel.mac
+intrpt.rel : intrpt.280 z280equ.lib cpu280.lib system2p.lib intmask.lib
+  pre280 intrpt
+  slr180 intrpt/muf
+  era intrpt.mac
+boot.rel : boot.280 z280equ.lib cpu280.lib system2p.lib intmask.lib
+  pre280 boot
+  slr180 boot/muf
+  era boot.mac
+clock.rel : clock.280 z280equ.lib cpu280.lib system2p.lib
+  pre280 clock
+  slr180 clock/muf
+  era clock.mac
+chario.rel : chario.280 z280equ.lib cpu280.lib system2p.lib
+  pre280 chario
+  slr180 chario/muf
+  era chario.mac
+diskio.rel : diskio.280 z280equ.lib cpu280.lib system2p.lib
+  pre280 diskio
+  slr180 diskio/muf
+  era diskio.mac
+halbl.rel : halbl.280 z280equ.lib cpu280.lib system2p.lib
+  pre280 halbl
+  slr180 halbl/muf
+  era halbl.mac
+hard2pt.rel : hard2pt.280 z280equ.lib cpu280.lib system2p.lib
+  pre280 hard2pt
+  slr180 hard2pt/muf
+  era hard2pt.mac
+form.rel : form.280 z280equ.lib cpu280.lib system2p.lib
+  pre280 form
+  slr180 form/muf
+  era form.mac
+scb.rel : scb.280
+  ren scb.mac scb.280
+  slr180 scb/muf
+  ren scb.280 scb.mac
+;
+; SPR-Datei linken
+;
+bnkbios3.spr : kernel.rel intrpt.rel boot.rel clock.rel chario.rel \
+               diskio.rel halbl.rel hard2pt.rel form.rel scb.rel
+  link bnkbios3[b]=kernel,clock,diskio,halbl,hard2pt,form,chario,boot,intrpt,scb
+;
+; Systemdatei erzeugen
+;
+cpm3.sys : bnkbdos3.spr resbdos3.spr bnkbios3.spr ;gencpm.dat
+  mera
+  gencpm auto
+  touch -q options.lib
+  touch -q gencpm.dat
+

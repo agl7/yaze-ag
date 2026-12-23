@@ -1,0 +1,197 @@
+	title	'IDE Motor Control Utility'
+	subttl	'V0.1  TR 220292'
+
+; Kommandos g}ltig f}r Conner CP-3044. Vermutlich }bertragbar auf viele
+; andere Laufwerke, trotzdem Vorsicht!
+
+stdby	equ	0E0h		; Sofort Motor aus
+idle	equ	0E1h		; Sofort Motor an (und Idle Mode)
+stdbypd	equ	0E2h		; Motor aus, Auto-PowerDown enable
+idlepd	equ	0E3h		; Motor an, Auto-PowerDown enable
+getmode	equ	0E5h		; Power-Mode lesen (Motor an/aus?)
+mini	equ	12		; minimale Powerdown-Zeit (60 Sekunden)
+maxi	equ	220		; maximale Powerdown-Zeit (18.3 Minuten)
+
+; I/O-Adressen IDE-Interface:
+
+idebase	equ	80h		; Basisadresse
+scnt	equ	8Ah		; Sector Count Register
+cmdreg	equ	8Fh		; Command/Status Register
+
+; CP/M-Einspr}nge, Adressen, ASCII-Codes:
+
+reboot	equ	0		; Reboot-Einsprung nach Programmende
+bdos	equ	5		; BDOS-Aufruf
+parm1	equ	5Dh		; erster Parameter (Default FCB 1)
+parm2	equ	6Dh		; zweiter Parameter (Default FCB 2)
+
+cr	equ	0Dh
+lf	equ	0Ah
+
+; Einsprung: Zun{chst Signon und CPU-Test.
+
+	jp	start
+
+signon:	defm	cr,lf,'IDE Motor Control Utility '
+	defm	'V0.1  TR 220292',cr,lf,'$'
+
+start:	ld	sp,stack	; eigener Stack
+	ld	de,signon
+	ld	c,9
+	call	bdos		; Signon ausgeben
+	ld	a,2
+	inc	a
+	jp	pe,err8080	; CPU-TEST: 8080/8085 unzul{ssig!
+	ld	a,(parm1)
+	cp	' '
+	jp	z,help		; kein Parameter angegeben: HELP
+
+; Einen oder zwei Parameter auswerten. G}ltige Angaben sind ON, OFF,
+; sowie numerische Werte von MINI bis MAXI.
+
+	ld	hl,parm1
+	call	parse		; ersten Parameter untersuchen
+	ld	hl,parm2
+	ld	a,(hl)
+	cp	' '
+	call	nz,parse	; falls vorhanden, auch zweiten Parameter
+
+; Abh{ngig von Parametern und Ist-Zustand des Laufwerkes die
+; erforderlichen Kommandos ausgeben.
+
+	ld	hl,reboot
+	push	hl		; R}cksprung-Adresse f}r IDECMD
+
+	ld	a,(time)
+	or	a
+	jr	nz,settim	; Zahl angegeben: AutoPowerDown aktivieren
+	ld	a,(onoff)
+	dec	a
+	ld	c,idle
+	jr	z,idecmd	; nur ON : Motor sofort anschalten
+	inc	a
+	ld	c,stdby
+	jr	z,idecmd	; nur OFF : Motor sofort ausschalten
+	jp	reboot		; (weder noch, nur ung}ltige Parameter)
+settim:	ld	a,(onoff)
+	cp	-1
+	jr	nz,setapd	; ON bzw. OFF eingegeben: nicht erst abfragen
+	ld	c,getmode
+	call	idecmd		; Befehl an IDE: aktuellen Zustand abfragen
+	in	a,(scnt)	; Sector Count Register enth{lt Ergebnis
+	and	1		; aus 0/FF wird 0/1 f}r ON/OFF
+setapd:	dec	a
+	ld	c,idlepd
+	jr	z,idecmd	; ON + Zahl : Motor an, APD enable
+	inc	a
+	ld	c,stdbypd
+	jr	z,idecmd	; OFF + Zahl : Motor aus, APD enable
+	jp	reboot		; (weder noch, nur ung}ltige Parameter)
+
+; Kommando (in C) an IDE-Platte ausgeben.
+
+idecmd:	in	a,(cmdreg)
+	rla
+	jr	c,idecmd	; warten bis non-Busy
+	ld	a,(time)
+	out	(scnt),a	; APD-Zeit eintragen
+	ld	a,c
+	out	(cmdreg),a	; Kommando an Festplatte
+idecmd1:in	a,(cmdreg)
+	rla
+	jr	c,idecmd1	; warten bis Befehl verdaut
+	ret
+
+; Parameter (Zeiger in HL) untersuchen auf g}ltige Werte.
+; Die globalen Flags ONOFF und TIME werden entsprechend gesetzt.
+
+parse:	ld	a,(hl)
+	cp	40h		; Buchstabe oder Ziffer ?
+	jr	c,p_num		; Ziffer : Zahl einlesen
+
+	cp	'O'
+	jr	nz,p_err	; erster Buchstabe mu~ 'O' sein
+	inc	hl
+	ld	a,(hl)
+	cp	'N'
+	jr	z,p_on		; ON erkannt
+	cp	'F'
+	jr	nz,p_err	; sonst nur 'OF' erlaubt
+	inc	hl
+	ld	a,(hl)
+	cp	'F'
+	jr	nz,p_err	; 'OFF' nicht vollst{ndig korrekt: Fehler
+	xor	a
+	ld	(onoff),a	; 'OFF eingegeben: Flag auf 0 setzen
+	ret
+p_on:	ld	a,1
+	ld	(onoff),a	; 'ON' eingegeben: Flag auf 1 setzen
+	ret
+
+p_num:	ex	de,hl		; String-Zeiger in DE
+	ld	hl,0		; Ergebnis (HL) vorbelegen
+p_num0:	ld	a,(de)		; Zeichen
+	inc	de
+	sub	'0'		; ASCII-Offset subtrahieren
+	jr	c,p_numx
+	cp	10
+	jr	nc,p_numx	; bei Nicht-Dez-Zeichen abbrechen
+	ld	b,h
+	ld	c,l
+	add	hl,hl
+	add	hl,hl
+	add	hl,bc
+	add	hl,hl		; bisherigen Wert *10
+	ld	c,a
+	ld	b,0
+	add	hl,bc		; neue Ziffer addieren
+	jr	p_num0
+p_numx:	ld	a,h
+	or	a
+	jr	nz,p_err	; Parameter >256 : Fehler
+	ld	a,l
+	cp	mini
+	jr	c,p_err		; Wert zu klein: Fehler
+	cp	maxi+1
+	jr	nc,p_err	; zu gro~: Fehler
+	ld	(time),a	; sonst Wert speichern
+	ret
+
+p_err:	ld	de,parmsg
+	ld	c,9
+	jp	bdos		; Fehlermeldung ausgeben, danach weiter
+
+; Fehlereinsprung f}r 8080/8085:
+
+err8080: ld	de,z80msg
+err:	ld	c,9
+	call	bdos		; Fehlermeldung ausgeben
+	jp	reboot		; Abbruch
+
+; Hilfstext ausgeben bei Aufruf ohne Parameter.
+
+help:	ld	de,hlpmsg
+	jr	err
+
+; Variablen und Texte:
+
+onoff:	defb	-1		; Parameter: 0=OFF, 1=ON
+time:	defb	0		; Parameter: 12..220 = AutoPowerDown
+
+z80msg:	defm	'Fehler: ben|tigt Z80-CPU',cr,lf,'$'
+
+hlpmsg:	defm	cr,lf,'Utility zum An- und Ausschalten des Festplattenmotors',cr,lf
+	defm	'und zum Aktivieren des AutoPowerDown-Modes.',cr,lf
+	defm	'     Aufruf:   IDEMOT p1 p2',cr,lf
+	defm	'Beide Parameter sind optional und d}rfen die Werte',cr,lf
+	defm	'ON und OFF sowie numerische Werte zwischen 5 und 220',cr,lf
+	defm	'sein. Letztere legen die AutoPowerDown-Zeit des Lauf-',cr,lf
+	defm	'werks in 5-Sekunden-Schritten fest.',cr,lf,'$'
+
+parmsg:	defm	'Fehler: ung}ltiger Parameter',cr,lf,'$'
+
+	defs	128
+stack	equ	$		; 64 Ebenen lokaler Stack
+
+	end
+

@@ -1,0 +1,13 @@
+
+CP/M 3 mit allen Programmen um Eproms zu erzeugen!
+
+Mit hard2p.280 f}r zweite Festplatte
+Mit hard2pt.280 mit gr|~erem Laufwerk (512 MB) f}er P:
+
+Loader.280 ist so umgeschrieben worden, dass es CPM.SYS
+mit mehr als 32 KByte laden kann. Das CPM.SYS bis Lauf-
+werk P: ist 41 KByte gross.
+
+16.12.2018
+AGL (Andreas Gerlich)
+

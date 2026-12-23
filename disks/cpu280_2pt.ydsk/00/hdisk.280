@@ -1,0 +1,201 @@
+	title  	'Harddisk Module (OMTI) f}r CPU280 CP/M 3'
+	.xlist
+	include	z280equ.lib
+	include	cpu280.lib
+	.list
+
+; 200191 Tilmann Reh: Aufrufkonvention DMASET ge{ndert.
+
+; Harddisk Module f}r OMTI 5520 mit 10 Mbyte Festplatte
+;
+; 8.1.91  Stefan Nitschke
+; 10.1.91 SN  	Lesen direkt mit DMA2 (Continuous Mode)
+; 11.1.91 SN	Schreiben "   "    "  (Continuous Mode)
+; _______________________________________________________________________
+; Es ist f}r diese Betriebsart ein Handshake zwischen OMTI und DMA2 n|tig
+; -----------------------------------------------------------------------
+; Das Handshake zwischen OMTI und der DMA2 sieht sehr einfach aus:
+;   Die DREQ3 Leitung des Kontrollers ist }ber einen Inverter mit dem
+;   Ready Eingang der DMA2 zu verbinden.
+;   Auf das Generieren eines DACK Signales f}r den Kontroller kann beim
+;   OMTI 5520 verzichtet werden, da im DMA Mode die DREQ3 Leitung auch bei
+;   konventionellem lesen und schreiben der Kontroller Register im Daten
+;   Mode betan wird. Dies steht jedoch nicht im Kontroller Handbuch und
+;   gilt somit wahrscheinlich nicht f}r die ganze OMTI Serie !!!!!
+;	** Es ist unbedingt darauf zu Achten, da~ die Ready Leitung 
+;	   eine niedrige Impedanz hat (Am besten mit Pullup Widerst{nden
+;	   versehen.)	 	
+;
+;	Multi Sector IO wird nicht unterst}tzt. Es erscheint mir auch nicht
+;	sinnvoll dies zu implementieren. Mit Multi IO kann zwar die Platte
+;	mit einem Interleave von 1 formatiert werden, so das Programme die
+;	diese Zugriffsart unterst}tzen mit maximaler Geschwindigkeit geladen
+;	werden. Diese Programme sind jedoch die Ausnahme, sodas ohne Multi IO
+;	der tats{chliche Skew f}r eine MFM Platte 17 betr{gt !!!!!
+	
+
+	dseg		; gebanked
+
+; Portadressen des OMTI Controlers:
+
+HDDATA    EQU  0040H
+HDSTAT    EQU  HDDATA+1
+HDRES     EQU  HDDATA+1
+HDSEL     EQU  HDDATA+2
+HDCONF    EQU  HDDATA+2
+HDMASK    EQU  HDDATA+3
+
+; Commando Feld des OMTI Controlers:
+
+CFIELD:
+hdhead:     DEFB 0	; Harddisk Head
+hdsect:     DEFB 0	; Harddisk Sector
+hdcylind:   DEFB 0	; Harddisk Track
+bcount:     DEFB 01H	; Sector Counter
+termin:     DEFB 02H	; Terminierung
+
+;
+; Berechnen der OMTI Parameter f}r Platte mit 4 K|pfen und Ablegen in cfield
+;
+HDSET:
+          LD   BC,(track##)
+          LD   DE,(sector##)
+          LD   A,C
+          AND  3
+	  ld	(hdhead),a	; BDOS Track 0-3 => HEAD 0-3
+          SRL  B
+          RR   C
+          SRL  B
+          RR   C		; BC ENTH[LT BDOS Track / 4 
+				; HEAD 0-3 SCHON BERECHNET
+          LD   A,C
+          LD   (hdcylind),A	; AN DIESER STELLE ENTH[LT BC DIE CYLINDER NR.
+				; DIE LSB SIND SCHON GESPEICHERT
+          			; BLEIBEN NOCH BIT 8 UND 9 (=BIT 0,1 IN REG B)
+          LD   A,B  		; MSB INS REG A LADEN
+          RRC  A
+          RRC  A		; REG A ENTH[LT NUN DIE BITS 8,9 AN DER RICHTIGEN 
+          			; STELLE (BIT9,BIT8, XXXX)
+          AND  0C0H		; UNWICHTIGE BITS AUSBLENDEN
+          ADD  A,E
+          LD   (hdsect),A
+          RET
+
+          
+
+hdready: 	macro
+
+	local	$redy1
+
+	$redy1:	in	a,(hdstat)
+		bit	0,a
+		jr	z,$redy1
+        
+		endm
+
+
+HDSCMD:
+	
+          OUT  (HDSEL),A
+	  hdready
+          LD   A,C
+          OUT  (HDDATA),A
+nxbytehd: 
+	  ld	a,(hl)
+	  out	(hddata),a
+	  inc	hl
+	  djnz	nxbytehd
+          ret
+
+; -----------------------
+; Read Einsprung vom BDOS
+; -----------------------
+hdread::
+	iopage 	busp
+	ld	a,1
+	out	(hdmask),a	; DMA Mode setzen !!
+	call	hdset		; OMTI Kontrollfeld aktualisieren
+	LD   HL,CFIELD
+        LD   BC,0508H		
+        CALL HDSCMD		; Commando an OMTI
+
+; Setup the DMA2 for Burst/Continuous  Mode READ
+
+	ld	hl,hddata
+	xor	a	
+	ld	(hdsource),hl
+	ld	(hdsource+2),a		; Source = OMTI DMA Port
+	call	clcdma##		; physik. Dest. Adresse berechnen
+	ld	(hddest),hl
+	ld	(hddest+2),a
+;	ld	hl,1110000010000000b 	; Burst Mode
+	ld	hl,1110000100000000b 	; Continuous Mode
+
+; Wait for OMTI ready
+
+hrdlop:	IN   A,(HDSTAT)
+        BIT  4,A		; DMA Transfer request ?
+	jr	z,hrdlop
+
+	call	hddio		; Start DMA Transfer, rein das Zeug's
+        jr	hdacterm	; und Kommando terminieren   
+
+
+;  ------------------------
+;  Write Einsprung vom BDOS
+;  ------------------------
+hdwrit::
+	iopage	busp
+	ld	a,1
+	out	(hdmask),a	; DMA Mode setzen !!
+   	call	hdset
+     	LD   	HL,CFIELD
+      	LD   	BC,050AH
+      	CALL 	HDSCMD
+
+; Setup the DMA2 for Burst/Continuous  Mode WRITE
+
+	ld	hl,hddata
+	xor	a	
+	ld	(hddest),hl
+	ld	(hddest+2),a		; Destination = OMTI DMA Port
+	call	clcdma##		; physik. Source Adresse berechnen
+	ld	(hdsource),hl
+	ld	(hdsource+2),a
+;	ld	hl,1000000010001100b 	; Burst Mode
+	ld	hl,1000000100001100b 	; Continuous Mode
+
+; Wait for OMTI ready
+
+hwrlop:	IN   A,(HDSTAT)
+        BIT  4,A		; DMA Transfer request ?
+	jr	z,hwrlop
+
+	call	hddio		; Start DMA Transfer, raus das Zeug's
+	
+HDACTERM:
+	iopage	busp
+        hdready
+        IN   	A,(HDDATA)
+        AND  	2
+        RET  	Z		; kein Fehler
+HDERR1:   
+	iopage	busp
+        OUT  	(HDSTAT),A
+	ld	a,1
+        RET
+
+; Setup DMA2 f}r Harddisk Transfer
+
+hddio:	ld	(hddescr),hl
+	ld	hl,hdxfer
+	jp	dmaset		; DMA 2 init --> transfer
+
+hdxfer:	        defb	dal2	; DMA 2
+hddest:	        defs	3
+hdsource:	defs	3
+dmacnt:	        defw	512	; L{nge: 512 Byte
+hddescr:	defs	2
+
+	end
+

@@ -1,0 +1,15 @@
+mera
+gencpm
+;
+mera
+zsm4 =bootsys
+link bootsys[nr]
+;
+era a:cpm3.com
+pip a:cpm3.com=bootsys.com,cpm3.sys
+;
+era a:cpm3.sys
+pip a:=cpm3.sys
+;
+crc a:cpm3*.*
+

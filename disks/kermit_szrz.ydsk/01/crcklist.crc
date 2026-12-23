@@ -1,0 +1,26 @@
+
+--> FILE:  MCONFIG .COM		CRC = 23 BC
+--> FILE:  MOVE-IT .COM		CRC = F3 3E
+--> FILE:  A7710   .CNF		CRC = 45 3B
+--> FILE:  ACPS    .CNF		CRC = 86 E8
+--> FILE:  AIO-2   .CNF		CRC = D3 0A
+--> FILE:  AMM2    .CNF		CRC = 56 DB
+--> FILE:  ASIO    .CNF		CRC = 08 62
+--> FILE:  ASSER   .CNF		CRC = F0 C7
+--> FILE:  BASIS   .CNF		CRC = 1F 4C
+--> FILE:  BIZCMP  .DIL		CRC = AC 6F
+--> FILE:  CPM3AUX .HEX		CRC = 19 BB
+--> FILE:  CPM3AUX .Z80		CRC = 4E 37
+--> FILE:  HAYSM   .DIL		CRC = A2 EA
+--> FILE:  HP125   .CNF		CRC = 83 18
+--> FILE:  MCONFIG .CPM		CRC = 2D CF
+--> FILE:  MCONFIG .HEX		CRC = 19 7F
+--> FILE:  MOV-BIOS.ASM		CRC = 8E 99
+--> FILE:  MOVE-IT .HEX		CRC = C2 CB
+--> FILE:  MOVE-IT .UCF		CRC = F9 B5
+--> FILE:  OSBRN   .CNF		CRC = 6F 09
+--> FILE:  PHONE   .NUM		CRC = 08 27
+--> FILE:  SHARP   .CNF		CRC = F6 82
+--> FILE:  VERSIONS.CNF		CRC = D2 2E
+--> FILE:  VERSIONS.DIL		CRC = 67 23
+--> FILE:  VT180   .CNF		CRC = A4 E5

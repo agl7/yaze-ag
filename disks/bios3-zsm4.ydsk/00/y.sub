@@ -1,0 +1,72 @@
+; Submitfile for generation of the biosinterface to the yaze-bios
+;
+; ---> Assemble source files
+timex
+ifnew bioskrnl.mac
+:zsm4 =bioskrnl
+
+ifnew ydrvtbl.mac
+:zsm4 =ydrvtbl
+
+ifnew mmu.mac
+:zsm4 =mmu
+
+ifnew yct.mac
+:zsm4 =yct
+
+ifnew scb.mac
+:zsm4 =scb
+
+;
+; ---> link the bnkbios3
+
+ifnew bioskrnl.rel ydrvtbl.rel mmu.rel yct.rel scb.rel
+:linkdr bnkbios3[b,nr]=bioskrnl,mmu,ydrvtbl,yct,scb
+;:linkdr bios3[os]=bioskrnl,ydrvtbl,yct,scb
+
+;
+; ---> fill whole memory with 00h
+mera
+;
+; --> Now generate cpm3
+
+ifnew bnkbios3.spr
+:gencpm auto ; display
+
+;
+; --> compile BOOTSYS
+
+era bootsys.rel
+era bootsys.sym
+era bootsys.prn
+ifnew bootsys.mac
+:mera
+:zsm4 =bootsys/s8
+:link bootsys[nr]
+
+;
+; --> generate cpm3.com
+
+set a:cpm3.com [rw]
+era a:cpm3.com
+pip a:cpm3.com[v]=bootsys.com,cpm3.sys
+set a:cpm3.com [sys,ro]
+set a:cpm3.sys [rw]
+era a:cpm3.sys
+pip a:[v]=cpm3.sys
+set a:cpm3.sys [sys,ro]
+;set c:cpm3.sys [rw]
+;era c:cpm3.sys
+;pip c:[v]=p:cpm3.sys
+;set c:cpm3.sys [sys,ro]
+set a:bootsys.com [rw]
+era a:bootsys.com
+pip a:[v]=bootsys.com
+set a:bootsys.com [sys,ro]
+
+;
+; --> bild crc
+
+crc a:cpm3*.*
+timex
+

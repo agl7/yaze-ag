@@ -1,0 +1,59 @@
+--------------------------------------------------------------------
+
+	CLS.COM - a CP/M tool to clear the terminal screen.
+
+	Jon Saxton
+	ex-sysop of Tesseract RCPM+
+
+	2012.07.28
+--------------------------------------------------------------------
+
+In DOS and Windows we have 'cls'.  On UNIX systems we have 'clear'.  Here is
+a simple CP/M program which has the same effect.
+
+Of course a CP/M system can have any sort of terminal attached, or even a
+memory-mapped display.  Most terminals will accept some sequence of control
+characters which will clear the screen and leave the cursor in the home
+position and this program is quite capable of using such a sequence.  On the
+other hand there is a generic way to clear the screen by just issuing a
+carriage return and a sufficient number of line feeds.
+
+As distributed, this program will send 25 line feeds to the screen, at least
+for CP/M 2.2.  If you need more or fewer than 25 then you can patch address
+14E with a different number using DDT or SID or ZSID or Z8E.  For CP/M 3 that
+is not necessary as the number of line feeds needed will be fetched from the
+system control block.
+
+If you prefer to use a control sequence specific to your terminal then you
+can patch the sequence starting at address 14F.  Just remember to use 0FFh as
+a sequence terminator.  You must also set location 14E to zero to tell the
+program to use your control sequence.  The sequence in the distributed program
+is for ANSI terminals.  If you have something else then you'll need to do the
+patch.
+
+In summary:
+
+To use the generic method:
+
+	CP/M 2.2			CP/M 3.x
+	--------			--------
+	Set 14E to the number		Do nothing
+	of lines on your screen
+
+To use a control sequence
+
+	Set 14E to zero.
+	Patch the sequence at 14F to that needed by your terminal
+	ensuring that the sequence ends with 0FFh.
+
+Or you can modify the source code and reassemble:
+
+	z80asm cls/a
+   or
+	m80 =cls.z80
+
+Lots of options for such a simple program.
+
+This program is coded in Zilog mnemonics but does not make use of any machine
+instructions specific to the Z80 so it should run on any CP/M 80 system.
+

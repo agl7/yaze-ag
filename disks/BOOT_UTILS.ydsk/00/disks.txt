@@ -1,0 +1,47 @@
+
+    yaze-DISK-Files which are defined in .yazerc:
+
+	A: BOOT_UTILS		BOOT disk with CCP.COM some ZINC- and other
+				utilities.
+				See 0-README.1ST for the contents of this drive.
+
+	B: CPM3_SYSdsk		Disk with all CP/M 3.1 utilities. The command
+				HELP.COM gives help to all CP/M 3.1 utilities.
+				(In the help file HELP.HLP I add the new
+				 section "YAZE-AG".)
+
+	F: ZINC			A copy of the ZINC project from John Elliott
+
+	G: TEST-UTILS-1.10	The test utilities of version yaze-1.10.
+				This test utilities test the Z80 simulator
+				(simz80.c). All changes in simz80.c are OK.
+
+	H: HI-C-Compiler	A copy of the HI-C-Compiler.
+
+	I: UNIXLIKE		UNIX like utilities. See UTOOL*.MAN and the
+				*.DOC files.
+
+	M: MMU-Utils		Here are some test utilties for the simulated
+				MMU in yaze.
+				Use it only under CP/M 2.2 (yaze.boot) or
+				CP/M 3.1 will be crash. Only MMUPRINT does NOT
+				made any changes in the MMU, you can use it to
+				see the status of the MMU under CP/M 3.1 .
+				You start CP/M 2.2 with the options
+					yaze -l -1 -b yaze.boot
+
+	O: ZPM3N10		A copy of ZPM3N10 from Simeon Cran. See there
+				the files VERSION.NOT and ZPM3.TXT. In yaze-ag
+				I use ZPM3. There is also a copy of ZPM3N10.PMA.
+
+	P: BIOS3		The disks with which I developed the CP/M 3.1
+				bios which act as an interface to the yaze-bios.
+				There is also the source of BOOTSYS (Sorry the
+				comments are in the german language ;-)).
+				0-README.1ST declares the files containing
+				in this disks. It is the same file like
+				README_BIOS3_Z80.
+
+	On every disks are a file with the name 0-README.1ST. This file
+	describes the contents of the disk.
+

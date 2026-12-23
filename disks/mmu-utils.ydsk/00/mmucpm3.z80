@@ -1,0 +1,271 @@
+	title	'Transfer control to the yaze system monitor'
+; Only expect this command to work when running under Yet Another Z80
+; Emulator (yaze).  It will halt a real Z80.
+	.z80
+
+	maclib	yazebios
+;
+	aseg
+	org	100h
+;
+	halt
+	db	y_selmmut
+	nop
+	nop
+	nop
+	nop
+;
+	halt
+	db	y_mmustat
+	nop
+	nop
+	nop
+	nop
+;
+;---------------------------------------
+;
+	ld	hl,mmutabs
+;
+	halt			; call yaze-bios (tab2)
+	db	y_loadmmutab	; func: load MMUtab
+	nop
+	nop
+	nop
+	cp	a,0ffh
+	jp	z,fin		; a=0ffh --> finish ohne ausdruck
+;
+	halt			; call yaze-bios (tab2)
+	db	y_loadmmutab	; func: load MMUtab
+	nop
+	nop
+	nop
+	cp	a,0ffh
+	jp	z,fin		; a=0ffh --> finish ohne ausdruck
+;
+	halt			; call yaze-bios (tab2)
+	db	y_loadmmutab	; func: load MMUtab
+	nop
+	nop
+	nop
+	cp	a,0ffh
+	jp	z,fin		; a=0ffh --> finish ohne ausdruck
+;
+	halt			; call yaze-bios (tab2)
+	db	y_loadmmutab	; func: load MMUtab
+	nop
+	nop
+	nop
+	cp	a,0ffh
+	jp	z,fin		; a=0ffh --> finish ohne ausdruck
+;
+	halt			; call yaze-bios (tab2)
+	db	y_loadmmutab	; func: load MMUtab
+	nop
+	nop
+	nop
+	cp	a,0ffh
+	jp	z,fin		; a=0ffh --> finish ohne ausdruck
+;
+	halt			; call yaze-bios (tab3)
+	db	y_loadmmutab	; func: load MMUtab
+	nop
+	nop
+	nop
+	cp	a,0ffh
+	jp	z,fin		; a=0ffh --> finish ohne ausdruck
+;
+	halt			; call yaze-bios (tab3)
+	db	y_loadmmutab	; func: load MMUtab
+	nop
+	nop
+	nop
+	cp	a,0ffh
+	jp	z,fin		; a=0ffh --> finish ohne ausdruck
+;
+	halt			; call yaze-bios (tab3)
+	db	y_loadmmutab	; func: load MMUtab
+	nop
+	nop
+	nop
+;	cp	a,0ffh
+;	jp	z,fin		; a=0ffh --> finish ohne ausdruck
+;
+fin:
+	halt
+	db	y_printmmu	; MMUtabelle ausdrucken
+	nop
+	nop
+	nop
+	nop
+;
+;	ret
+
+	ld	de,0ffffh	; all drives 
+	ld	c,37	;  reset drives in case of mount/dismount etc.
+	call	5	;  bdos call
+
+	jp	boot	;  reboot
+
+;
+; MMU load-table
+;
+mmutabs:
+tab0:	db	0	; MMUtabelle Nummer 0
+	;
+	db	00h	; 0x00000	0
+	db	01h	; 0x01000	1
+	db	02h	; 0x02000	2
+	db	03h	; 0x10000	3 (3000H)
+	db	04h	; ...		4
+	db	05h	;		5
+	db	06h	;		6
+	db	07h	;		7
+	db	08h	;		8
+	db	09h	;		9
+	db	0ah	;		10
+	db	0bh	;		11
+	db	0ch	;		12 (C000H)
+	db	0dh	;		13
+	db	0eh	;		14
+	db	0fh	;		15
+	;
+tab1:	db	1	; MMUtabelle Nummer 1
+	;
+	db	10h	; 0x00000	0
+	db	11h	; 0x01000	1
+	db	12h	; 0x02000	2
+	db	13h	; 0x10000	3 (3000H)
+	db	14h	; ...		4
+	db	15h	;		5
+	db	16h	;		6
+	db	17h	;		7
+	db	18h	;		8
+	db	19h	;		9
+	db	1ah	;		10
+	db	1bh	;		11
+	db	1ch	;		12 (C000H)
+	db	1dh	;		13
+	db	1eh	;		14
+	db	0fh	;		15
+	;
+tab2:	db	2	; MMUtabelle Nummer 2
+	;
+	db	20h	; 0x00000	0
+	db	21h	; 0x01000	1
+	db	22h	; 0x02000	2
+	db	23h	; 0x10000	3 (3000H)
+	db	24h	; ...		4
+	db	25h	;		5
+	db	26h	;		6
+	db	27h	;		7
+	db	28h	;		8
+	db	29h	;		9
+	db	2ah	;		10
+	db	2bh	;		11
+	db	2ch	;		12 (C000H)
+	db	2dh	;		13
+	db	2eh	;		14
+	db	0fh	;		15
+	;
+tab3:	db	3	; MMUtabelle Nummer 3
+	;
+	db	30h	; 0x00000	0
+	db	31h	; 0x01000	1
+	db	32h	; 0x02000	2
+	db	33h	; 0x10000	3 (3000H)
+	db	34h	; ...		4
+	db	35h	;		5
+	db	36h	;		6
+	db	37h	;		7
+	db	38h	;		8
+	db	39h	;		9
+	db	3ah	;		10
+	db	3bh	;		11
+	db	3ch	;		12 (C000H)
+	db	3dh	;		13
+	db	3eh	;		14
+	db	0fh	;		15
+	;
+tab4:	db	4	; MMUtabelle Nummer 4
+	;
+	db	40h	; 0x00000	0
+	db	41h	; 0x01000	1
+	db	42h	; 0x02000	2
+	db	43h	; 0x10000	3 (3000H)
+	db	44h	; ...		4
+	db	45h	;		5
+	db	46h	;		6
+	db	47h	;		7
+	db	48h	;		8
+	db	49h	;		9
+	db	4ah	;		10
+	db	4bh	;		11
+	db	4ch	;		12 (C000H)
+	db	4dh	;		13
+	db	4eh	;		14
+	db	0fh	;		15
+	;
+tab5:	db	5	; MMUtabelle Nummer 5
+	;
+	db	50h	; 0x00000	0
+	db	51h	; 0x01000	1
+	db	52h	; 0x02000	2
+	db	53h	; 0x10000	3 (3000H)
+	db	54h	; ...		4
+	db	55h	;		5
+	db	56h	;		6
+	db	57h	;		7
+	db	58h	;		8
+	db	59h	;		9
+	db	5ah	;		10
+	db	5bh	;		11
+	db	5ch	;		12 (C000H)
+	db	5dh	;		13
+	db	5eh	;		14
+	db	0fh	;		15
+	;
+tab6:	db	6	; MMUtabelle Nummer 6
+	;
+	db	6eh	; 0x00000	0
+	db	6dh	; 0x01000	1
+	db	6ch	; 0x02000	2
+	db	6bh	; 0x10000	3 (3000H)
+	db	6ah	; ...		4
+	db	69h	;		5
+	db	68h	;		6
+	db	67h	;		7
+	db	66h	;		8
+	db	65h	;		9
+	db	64h	;		10
+	db	63h	;		11
+	db	62h	;		12 (C000H)
+	db	61h	;		13
+	db	60h	;		14
+	db	0fh	;		15
+	;
+tab7:	db	7	; MMUtabelle Nummer 7
+	;
+	db	1fh	; 0x00000	0
+	db	2fh	; 0x01000	1
+	db	3fh	; 0x02000	2
+	db	4fh	; 0x10000	3 (3000H)
+	db	5fh	; ...		4
+	db	6fh	;		5
+	db	7fh	;		6
+	db	77h	;		7
+	db	76h	;		8
+	db	75h	;		9
+	db	74h	;		10
+	db	73h	;		11
+	db	72h	;		12 (C000H)
+	db	71h	;		13
+	db	70h	;		14
+	db	0fh	;		15
+	;
+	db	0
+	db	0
+	db	0
+	db	0
+
+	end
+

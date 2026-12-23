@@ -1,0 +1,59 @@
+3DEVICE v3.1.1                                           John Elliott, 7-3-2001
+===============================================================================
+
+  3DEVICE is a drop-in replacement for the CP/M Plus DEVICE utility. It has the
+following extra features:
+
+* Program is 4k in size; original CP/M DEVICE is 8k.
+* All options from the original DEVICE are valid.
+* Quiet mode, in which device reassignments don't produce a screenful of
+ output.
+* Support for the Amstrad TIMEOUT flag, eliminating the need for TIMEOUT.COM.
+
+Quiet mode
+==========
+
+To enable quiet mode, add a [QUIET] on the command line - eg:
+
+DEVICE [QUIET] AUX:=COM2
+
+If quiet mode is turned on by default (see "Patching" below) then you can
+use
+
+DEVICE [NO QUIET] AUX:=COM2
+
+to restore the screenful of output.
+
+Timeout support (Amstrad computers only)
+========================================
+
+When you set device options (XON, NOXON, and the baud rates) it is also 
+possible to set a timeout flag (bit 7 of the device flags byte). For example:
+
+DEVICE PAR [TIMEOUT]      - The parallel port will wait some time for the
+                           printer to come online, then alert the user.
+DEVICE PAR [NOTIMEOUT]    - The parallel port will wait forever.
+
+In the DEVICE NAMES output, devices which time out have a 'T' among their
+flags. In the example below:
+
+Physical Devices:
+I=Input,O=Output,S=Serial,X=Xon-Xoff,T=Timeout
+CRT    NONE  IOT    LPT    NONE  OT     PAR    NONE  O     
+
+the devices CRT and LPT will time out, while PAR will wait forever.
+
+Timeout support can be disabled - see "Patching" below.
+
+Patching
+========
+
+At offset 0180h in 3DEVICE.COM is a two-byte patch area:
+
+      DB        timeout     ;Set this byte to 0 to disable the TIMEOUT
+                            ;extensions (eg, for a non-Amstrad computer).
+                            ;Set it to 1 to enable them.
+      DB        quiet       ;Set this byte to 1 to put DEVICE into quiet
+                            ;mode by default; otherwise leave it as 0.
+
+

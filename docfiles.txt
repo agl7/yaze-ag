@@ -1,0 +1,10 @@
+doc/CPM-Programmers-Guide-Screen.pdf
+doc/CPM-System-Guide-Screen.pdf
+doc/CPM-Users-Guide-Screen.pdf
+doc/Programmers-Utilities-Guide-Screen.pdf
+doc/Programmierung_des_Z80_(9.Auflage_1986).pdf
+doc/turbomodula2_bw.pdf
+doc/URL.txt
+doc/yaze-keys.pdf
+doc/zaks_book.pdf
+doc/zsm4.pdf

@@ -1,0 +1,67 @@
+/*
+MAIL-BOX DELETED FILE REMOVER
+*/
+
+
+KKK:PROC  OPTIONS(MAIN);
+DCL
+(IO,PAKIO)		FILE,
+(KEYNUM,MAXKEY,COUNT)	FIXED STATIC INIT (0),
+(I,J,K)			FIXED,
+
+1 RECORD,
+ 2 TO			CHAR(10) VAR,
+ 2 FROM			CHAR(10) VAR,
+ 2 MSG(4)		CHAR(82) VAR,
+ 2 POR			CHAR(1),
+ 2 DEL			CHAR(1),
+ 2 RCD			CHAR(1),
+ 2 DTIME		CHAR(15);
+
+
+OPEN FILE(IO) DIRECT UPDATE ENV(F(384));
+OPEN FILE(PAKIO) DIRECT UPDATE ENV(F(384));
+PUT SKIP LIST('FILES OPENED.');
+READ FILE(IO) INTO (RECORD) KEY(0);	/* GET NEXT FREE RECORD */
+MAXKEY=BINARY(MSG(1));			/* EXCEED= KEY ERROR */
+PUT SKIP LIST('Output file is PAKIO.DAT^M^J');
+PUT  EDIT('Messages stored are numbered 1 to',MAXKEY-1,'^M^J')(A,F(6),A);
+COUNT=1;
+DO KEYNUM=1 TO MAXKEY-1;
+	CALL FREAD;
+	WRITE FILE(PAKIO) FROM (RECORD) KEYFROM (COUNT);
+	IF DEL^='D' THEN COUNT=COUNT+1;
+END;
+MSG(1)=CHARACTER(COUNT);
+TO='DUMMY';
+POR='P';
+WRITE FILE(PAKIO) FROM (RECORD) KEYFROM (0);
+CLOSE FILE(PAKIO);
+CLOSE FILE(IO);
+PUT  EDIT('Messages stored are now numbered 1 to',COUNT-1,'^M^J')(A,F(6),A);
+PUT SKIP LIST('FILES CLOSED.^M^J');
+/*****************************************************************************/
+FREAD:PROC;
+IF KEYNUM < MAXKEY THEN
+DO;
+	READ FILE(IO) INTO (RECORD) KEY (KEYNUM);
+	CALL LISTMSG;
+END;
+ELSE
+PUT  EDIT('No such record number.^M^J')(A);
+END FREAD;
+/*****************************************************************************/
+LISTMSG:PROC;
+IF DEL='D' THEN PUT  EDIT(KEYNUM,' has been deleted.^M^J')(F(6),A);
+ELSE DO;
+	PUT  EDIT(KEYNUM,'   To ',TO)(F(6),A,A);
+	PUT  EDIT(' From ',FROM,'^M^J')(A,A,A);
+END;
+END LISTMSG;
+/*****************************************************************************/
+
+
+END KKK;
+
+
+

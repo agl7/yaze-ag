@@ -1,0 +1,7 @@
+
+WSS.COM - Wordstar 4.00 mit patch um die COLUMNxLINES aus CPM3.SYS zu benutzen
+	- wss.com ist der mit cpm3ws4.z80 gepatchte wordstar
+
+CPM3-54.COM - CP/M 3 mit 80 Spalten und 54 Zeilen
+		- cpm3.com ist auch so installiert
+

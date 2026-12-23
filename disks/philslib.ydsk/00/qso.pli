@@ -1,0 +1,140 @@
+QSO:PROC OPTIONS(MAIN);
+
+DECLARE
+RND			ENTRY RETURNS (FIXED),
+(QSO,PUN,RDR)		FILE,
+(I,J,K,L,M,R)		FIXED,
+LINE(200)		CHAR(128) VAR,
+(LINE2,INPUT,USER)	CHAR(80) VAR,
+STR(4)			CHAR(80) VAR,
+
+(FEND,FOUND)		BIT(1) STATIC INIT ('0'B),	/* FILE END FLAG */
+
+UPPER			CHAR(26) STATIC INIT('ABCDEFGHIJKLMNOPQRSTUVWXYZ'),
+LOWER			CHAR(26) STATIC INIT('abcdefghijklmnopqrstuvwxyz');
+
+%REPLACE		TRUE BY '1'B;
+%REPLACE		FALSE BY '0'B;
+
+
+/***************************** READ ARRAY ************************************/
+
+ON ENDFILE(QSO) FEND='1';
+L=1;
+OPEN FILE(QSO) STREAM INPUT;
+DO WHILE(FEND='0');
+	GET FILE(QSO) EDIT(LINE(L))(A);
+	L=L+1;
+END;
+CLOSE FILE(QSO);
+L=L-1;
+PUT LIST(L,'Lines read.');
+PUT SKIP;
+OPEN FILE(RDR) STREAM INPUT TITLE ('$RDR');
+OPEN FILE(PUN) STREAM OUTPUT TITLE ('$PUN');
+/************************* NOW READ INPUT, SCAN & REPLY **********************/
+DO WHILE ('1'B);
+	CALL LOGON;
+	INPUT='';
+	DO WHILE(SUBSTR(INPUT,1,16)^='*** DISCONNECTED');
+		CALL GETLINE;
+		FOUND='0';
+		DO K=1 TO L WHILE(FOUND='0');
+			/* GET LINE INTO STR(1 - 4) */
+			LINE2=LINE(K);
+			DO J=1 TO 3;
+				I=INDEX(LINE2,'=');
+				STR(J)=SUBSTR(LINE2,1,I-1);
+				LINE2=SUBSTR(LINE2,I+1);
+			END;
+			STR(4)=LINE2;
+			IF INDEX(INPUT,STR(1)) >0 THEN
+			DO;
+				R=RND();
+				M=4;
+				IF R<84 THEN M=3;
+				IF R<42 THEN M=2;
+				PUT LIST(M,STR(M));
+				PUT FILE(PUN) EDIT(STR(M) !! '^M^J')(A);
+				FOUND='1';
+			END;
+		END;
+		IF K=L+1 THEN CALL BLAND;		/* NO RESPONSE */
+	END;
+	PUT SKIP LIST(USER,' has disconnected.^M^J');
+END;
+/*****************************************************************************/
+BLAND:PROC;
+R=RND();
+IF R<20 THEN LINE2='Really?^M^J'; ELSE
+IF R<30 THEN LINE2='Well well well!^M^J'; ELSE
+IF R<40 THEN LINE2='So. How are things generally?^M^J'; ELSE
+IF R<50 THEN LINE2='Thats interesting...^M^J'; ELSE
+IF R<60 THEN LINE2='There is a lot in what you say...^M^J'; ELSE
+IF R<70 THEN LINE2='What do you really think?^M^J'; ELSE
+IF R<80 THEN LINE2='A very perceptive remark! go on...^M^J'; ELSE
+IF R<90 THEN LINE2='Cant we get back onto technical talk?^M^J'; ELSE
+IF R<100 THEN LINE2='Up to a point...^M^J'; ELSE
+IF R<110 THEN LINE2='Tell me more?^M^J'; ELSE
+IF R<120 THEN LINE2='Clear as mud to me!^M^J'; ELSE
+IF R>119 THEN LINE2='Hmmm...^M^J'; 
+PUT FILE(PUN) EDIT (LINE2)(A);
+PUT LIST(LINE2);
+END BLAND;
+/*****************************************************************************/
+
+GETLINE:PROC;	/* READ CHARACTERS INTO 'INPUT' FROM RS232 PORT */
+INPUT='*** CONNECT REQUEST';		/* LOOP UNTIL NOT *** CON REQ */
+
+/* IGNORE RE-CONNECTS, CATCH CONNECT REQUESTS */
+
+DO WHILE (SUBSTR(INPUT,1,19)='*** CONNECT REQUEST' ! INPUT='^J');
+	DO I=1 TO 10000; END;			/* SLIGHT PAUSE */
+	PUT FILE(PUN) EDIT('^Q^Q^Q^Q')(A);	/* X-ON FOR THIS LINE */
+	GET FILE(RDR) EDIT(INPUT)(A);
+	PUT FILE(PUN) EDIT('^S')(A);	 	/* X-OFF FOR NOW */
+	INPUT=TRANSLATE(INPUT,UPPER,LOWER);
+
+	DO I=1 TO LENGTH(INPUT);			/* REMOVE ANY NULLS */
+		IF SUBSTR(INPUT,1,1)='^@' THEN INPUT=SUBSTR(INPUT,2);
+	END;
+	IF SUBSTR(INPUT,1,19)='*** CONNECT REQUEST' THEN PUT FILE(PUN) EDIT
+	('Connect request received from ',SUBSTR(INPUT,21),'^M^J')(A,A,A);
+END;
+
+PUT LIST(INPUT,'^M^J');
+IF SUBSTR(INPUT,1,15)='*** RETRY COUNT' THEN INPUT='*** DISCONNECTED';
+I=INDEX(INPUT,'^J');
+IF I>0 THEN SUBSTR(INPUT,I,1)='';		/* REMOVE L/F */
+END GETLINE;
+/*****************************************************************************/
+
+LOGON:PROC;
+INPUT=('');
+DO WHILE (SUBSTR(INPUT,1,17)^='*** CONNECTED TO ');
+	CALL GETLINE;
+END;
+J=INDEX(INPUT,'VIA');				/* CHECK FOR DIGIPEAT */
+
+IF J>0 THEN	DO;
+		 J=J-19;
+		 USER=SUBSTR(INPUT,18,J);
+		END;
+ELSE USER=SUBSTR(INPUT,18);
+
+J=INDEX(INPUT,'[');
+IF J>0 THEN
+DO;
+	J=J+1;
+	USER=SUBSTR(USER,1,J-20);		/* STRIP TIME BIT */
+END;
+
+PUT SKIP LIST('QSO in use by ',USER,'.^M^J');
+J=INDEX(USER,'-');
+IF J>0 THEN USER=SUBSTR(USER,1,J-1);
+END LOGON;
+/*****************************************************************************/
+
+END QSO;
+
+

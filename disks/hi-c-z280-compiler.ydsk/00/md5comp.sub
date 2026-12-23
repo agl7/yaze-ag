@@ -1,0 +1,3 @@
+c -v -o -c getopt.c
+c -v -c md5.c
+c -v -o md5sum.c md5.obj getopt.obj

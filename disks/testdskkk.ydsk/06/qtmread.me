@@ -1,0 +1,27 @@
+Dies sind Muster-Login-Filescripts fuer das DFUE Programm QTERM. 
+
+Alle Scripts sind getestet. 
+
+Prinzip:
+
+Die Einleitung des Login-Vorgangs erfolgt durch 
+%%<erste Frage%                         ; bei erfolgreichem Test wird die
+                                        ; Meldung "MATCH" ausgegeben
+                                        ; drei %%% werden als Kommentar
+                                        ; ignoriert
+
+~<erste Antwort>~<zweite Frage>~        ; ~ ist ein Schalter SEND/EXPECT
+~<zweite Antwort>~~                     ; ~~ Ende des Vorgangs (leere 
+                                        ; Anweisung)
+!f <Dateiname>                          ; Log-Capture-Datei eroeffnen
+
+Achtung! Auch wenn hinter den Fragen ein Blank erscheint (Leerzeichen),
+darf nur der String selbst (ohne nachfolgendes Leerzeichen) eingegeben
+werden!   Viel Erfolg beim Ausprobieren!
+
+
+Helmut Jungkunz    
+Zacherlstr. 14
+W-8045 Ismaning
+089-969374
+

@@ -1,0 +1,19 @@
+timex
+zsm4
+<=zsm/l
+<=symbols/l
+<=listing/l
+<=alloc/l
+<=eval/l
+<=macros/l
+<=genrel/l
+<=cpmio/l
+<^C
+mera
+b:link _zsm4=zsm,symbols,listing,alloc,eval,macros,genrel,cpmio
+timex
+;
+; compare _zsm4.com with the original assembler program
+;
+cmp _zsm4.com zsm4.com
+

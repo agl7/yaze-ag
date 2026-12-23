@@ -1,0 +1,6 @@
+; AGL 2019-01-11 definiton of the interrupt mask <-- Public and external
+; definitions does not work because this is a byte-definition
+
+Ints	equ	i$b + i$c + i$ct0 + i$rx	; freizugebende Interrupts
+
+

@@ -1,0 +1,18 @@
+	.Z80
+
+	ENTRY	INPORT
+
+; PROCEDURE INPORT(WORD port);EXTERNAL;
+; port = port number
+; <HL> contains result
+
+INPORT:	POP	HL	; return address
+	EX	(SP),HL	; put return address back on stack, <HL> := port number
+	LD	C,L	; <C> = port number
+	IN	L,(C)	; read value from port directly into L: L := PORT(C)
+	XOR	A	; clear <A>
+	LD	H,A	; <HL> is now result
+	RET
+
+	END
+

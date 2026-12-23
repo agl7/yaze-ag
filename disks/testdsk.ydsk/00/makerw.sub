@@ -1,0 +1,9 @@
+; Compile yread.spl and ywrite.spl to yield R.COM and W.COM respectively
+spl yread
+spl ywrite
+zsm4 =setxfl
+zsm4 =ybios
+l80 yread,ybios,setxfl,r/n/e
+l80 ywrite,ybios,w/n/e
+3erase yread.rel ywrite.rel setxfl.rel ybios.rel
+

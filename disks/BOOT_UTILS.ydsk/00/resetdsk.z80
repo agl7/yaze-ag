@@ -1,0 +1,15 @@
+	title	'Resets the whole disk system'
+
+	.z80
+
+	aseg
+	org	100h
+
+main:	ld	de,0ffffh ; all drives
+	ld	c,37	;  reset drives in case of mount/dismount etc.
+	call	5	;  bdos call
+
+	jp	0	;  reboot
+
+	end
+

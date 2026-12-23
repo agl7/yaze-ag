@@ -1,0 +1,15 @@
+serial:
+	/*******************************************************
+	*                                                      *
+	*  This is a dummy serial program used to establish    *
+	*  the top of memory for the production root module.   *
+	*                                                      *
+	*******************************************************/
+
+	proc;
+	dcl
+		/* allocate 40 pages of memory */
+		mem(80) char(128);
+
+	end serial;
+

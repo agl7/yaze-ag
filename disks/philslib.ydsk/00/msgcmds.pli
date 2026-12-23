@@ -1,0 +1,173 @@
+MSGCMD:PROC;
+
+DECLARE
+(PUN,RDR,IO)		FILE,
+(STREAM,USERLIST)	FILE,
+GETLINE			EXTERNAL ENTRY,
+(KEYNUM,MAXKEY)		FIXED EXTERNAL,
+(I,J,K,L,ERR)		FIXED EXTERNAL,
+(LINE,LINE2,USER)	CHAR(132) VAR EXTERNAL,
+(LINK,C1)		CHAR(1) VAR EXTERNAL,
+TIME_ON			CHAR(15) EXTERNAL,
+
+1 RECORD,
+ 2 TO		CHAR(10) VAR,
+ 2 FROM		CHAR(10) VAR,
+ 2 MSG(4)	CHAR(82) VAR,			/* 4 * 80 CHAR MSG */
+ 2 POR		CHAR(1),			/* PRIVATE OR OPEN */
+ 2 DEL		CHAR(1),			/* DELETED OR NOT  */
+ 2 RCD		CHAR(1),			/* RECEIVED OR NOT */
+ 2 DTIME	CHAR(15);
+
+
+IF C1='R' THEN CALL FREAD; ELSE
+IF C1='K' THEN CALL KILL; ELSE
+IF C1='U' THEN CALL UDEL; ELSE
+IF C1='S' ! C1='P' THEN CALL SEND; ELSE
+IF C1='F' THEN CALL FIND;
+/*****************************************************************************/
+
+SEND:PROC;
+READ FILE(IO) INTO (RECORD) KEY(0);		/* GET NEXT FREE RECORD */
+KEYNUM=BINARY(MSG(1));
+PUT FILE(PUN) EDIT('This will be record',KEYNUM,'^M^V^J')(A,F(6),A);
+I=INDEX(LINE,' ');
+IF I>0 THEN TO=SUBSTR(LINE,1,I-1);
+ELSE TO=LINE;
+DO I=1 TO 4;
+	MSG(I)='';				/* CLEAR MSG LINES */
+END;
+LINE2=LINE;
+FROM=USER;
+DO I=1 TO 4 WHILE(SUBSTR(LINE,1,10)^='*** DISCON');
+	PUT FILE(PUN) EDIT('Enter line',I,' (max=4 lines of 80 chars)^M^J')
+	(A,F(6),A);
+	CALL GETLINE;
+	MSG(I)=LINE;
+END;
+IF C1='P' & LINE2^='ALL' & LINE2^='ANY1' THEN POR='P';
+ELSE POR='O';					/* OPEN OR PERSONAL */
+DEL='U';					/* NOT DELETED */
+RCD='N';					/* NOT YET RECEIVED */
+DTIME=TIME_ON;
+
+WRITE FILE(IO) FROM (RECORD) KEYFROM (KEYNUM);
+
+IF SUBSTR(LINE,1,10)^='*** DISCON' THEN PUT FILE(PUN) EDIT
+	('Record',KEYNUM,' saved.^M^V^J')(A,F(6),A);
+KEYNUM=KEYNUM+1;
+MAXKEY=MAXKEY+1;
+MSG(1)=CHARACTER(KEYNUM);
+FROM='DUMMY';
+TO='DUMMY';
+POR='P';
+DEL='U';
+WRITE FILE(IO) FROM (RECORD) KEYFROM (0);
+PUT SKIP LIST('Next record will be:',KEYNUM,'^M^V^J');
+END SEND;
+/*****************************************************************************/
+
+FREAD:PROC;
+KEYNUM=BINARY(LINE);
+IF KEYNUM < MAXKEY THEN
+DO;
+	READ FILE(IO) INTO (RECORD) KEY (KEYNUM);
+	IF POR='O' ! USER=TO ! USER=FROM ! DEL='D' THEN CALL LISTMSG;
+	ELSE PUT FILE(PUN) EDIT('Personal message to ',TO,'^M^V^J')(A,A,A);
+END;
+ELSE
+PUT FILE(PUN) EDIT('No such record number.^M^V^J')(A);
+END FREAD;
+/*****************************************************************************/
+
+LISTMSG:PROC;
+IF DEL='D' THEN PUT FILE(PUN) EDIT(KEYNUM,' has been deleted.^M^V^J')(F(6),A);
+ELSE DO;
+	IF TO^='SYS' THEN PUT FILE(PUN) EDIT('To ',TO)(A,A); ELSE
+	PUT FILE(PUN) EDIT('Info to all users')(A);
+	PUT FILE(PUN) EDIT(' from ',FROM,'  ',DTIME,'^M^V^J')(A,A,A,A,A);
+
+	DO I=1 TO 4;
+		IF LENGTH(MSG(I)) >1 THEN
+		 PUT FILE(PUN) EDIT(MSG(I),'^M^J')(A,A);
+	END;
+
+	IF TO^='ANY1' & TO^='ALL' THEN DO;
+		IF RCD='R' THEN			/* IF PERSONAL */
+		PUT FILE(PUN) EDIT('Msg received.^M^J')(A);
+		IF (RCD='N' & USER^=TO) THEN
+	 	PUT FILE(PUN) EDIT('Not yet received.^M^J')(A);
+		IF (USER=TO & RCD^='R') THEN
+		DO;
+			RCD='R';
+			WRITE FILE(IO) FROM (RECORD) KEYFROM (KEYNUM);
+			PUT FILE(PUN) EDIT('Flagged as received.^M^V^J')(A);
+		END;
+	END;
+END;
+END LISTMSG;
+/*****************************************************************************/
+
+KILL:PROC;
+KEYNUM=BINARY(LINE);
+IF KEYNUM < MAXKEY THEN
+DO;
+	READ FILE(IO) INTO (RECORD) KEY (KEYNUM);
+	IF (USER=TO ! USER=FROM) THEN
+	DO;
+		DEL='D';
+		WRITE FILE(IO) FROM (RECORD) KEYFROM (KEYNUM);
+		PUT FILE(PUN) EDIT(KEYNUM,' KILLED - restore with U^M^V^J')
+		(F(6),A);
+	END;
+	ELSE PUT FILE(PUN) EDIT('Not yours to kill.^M^V^J')(A);
+END;
+ELSE PUT FILE(PUN) EDIT('No such record number.^M^V^J')(A);
+END KILL;
+/*****************************************************************************/
+
+UDEL:PROC;
+KEYNUM=BINARY(LINE);
+IF KEYNUM < MAXKEY THEN
+DO;
+	READ FILE(IO) INTO (RECORD) KEY (KEYNUM);
+	DEL='U';
+	WRITE FILE(IO) FROM (RECORD) KEYFROM (KEYNUM);
+	PUT FILE(PUN) EDIT(KEYNUM,' Restored.^M^V^J')(F(6),A);
+END;
+ELSE
+PUT FILE(PUN) EDIT('No such record number.^M^V^J')(A);
+END UDEL;
+/*****************************************************************************/
+
+FIND:PROC;
+PUT FILE(PUN) EDIT('String search... (Last message first)^M^J')(A);
+LINE2=LINE;
+C1='Y';
+DO KEYNUM=MAXKEY-1 TO 1 BY -1 WHILE (C1='Y');
+	J=0;
+	READ FILE(IO) INTO (RECORD) KEY(KEYNUM);
+	IF INDEX(TO,LINE2) >0 ! INDEX(FROM,LINE2) >0 THEN J=J+1;
+	IF INDEX(DTIME,LINE2) >0 THEN J=J+1;
+
+	DO I=1 TO 4;
+		IF INDEX(MSG(I),LINE2) >0  THEN J=J+1;
+	END;
+
+	IF J>0 & DEL='U' & ((POR='O') ! (USER=TO) ! (USER=FROM)) THEN
+	DO;
+		PUT FILE(PUN) EDIT('Record',KEYNUM,'   ')(A,F(6),A);
+		CALL LISTMSG;
+		PUT FILE(PUN) EDIT('More ?  Y or N^M^J')(A);
+		CALL GETLINE;
+		IF LENGTH(LINE)>0 THEN C1=SUBSTR(LINE,1,1);
+		ELSE C1='N';
+	END;
+END;
+IF C1='Y' THEN PUT FILE(PUN) EDIT('Search complete.^M^V^J')(A);
+END FIND;
+/*****************************************************************************/
+
+END MSGCMD;
+
+

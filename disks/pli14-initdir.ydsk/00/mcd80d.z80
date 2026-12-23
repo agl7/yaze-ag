@@ -1,0 +1,33 @@
+;	title	mcd80d
+	CSEG
+;	September 14, 1982
+
+;	EXECUTION BEGINS HERE
+;
+;	JMP 	around	; JMP inserted by LINK
+;	PATCH AREA, DATE, VERSION & SERIAL NOS.
+patch1:	LD	(777ah),HL
+	LD	(7a7ch),HL
+	JP	0d01h
+patch2:	LD	HL,4661h
+	PUSH	HL
+	LD	(HL),'c'	; low 4663h
+	INC	HL
+	LD	(HL),'F'	; high 4663h
+	POP	HL
+	CALL	1003h		; never returns (exit)
+;	dw	0,0,0,0,0,0,0,0
+	DEFW	0,0,0,0,0	; 0,0,0
+	DEFW	0,0,0,0,0,0,0,0
+	DEFW	0,0,0,0,0,0
+	DEFB	0
+	DEFB	'CP/M Version 3.0'
+	DEFB	'COPYRIGHT 1982, '
+	DEFB	'DIGITAL RESEARCH'
+	DEFB	'151282'	; version date day-month-year
+	DEFB	0,0,0,3		; patch bit map
+	DEFB	'654321'	; Serial no.
+around:	
+	DEFB	0,0,0
+	END	
+

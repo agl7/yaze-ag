@@ -1,0 +1,1293 @@
+                        SSSSSSSS       PPPPPPPPP      L
+                       S        S      P        P     L
+                       S               P        P     L
+                       S               P        P     L
+                        SSSSSSSS       PPPPPPPPP      L
+                                S      P              L
+                                S      P              L
+                       S        S      P              L
+                        SSSSSSSS       P              LLLLLLLLL
+
+                       Simple          Programming    Language
+                             (C) Copyright 2015 by
+                                 Peter Schorn
+
+	      Ergaenzt und uebertragen vom Englischen ins Deutsche von
+			  Andreas Gerlich, 08-Jun-2023
+
+
+1. Bedienung des Compilers
+==========================
+
+Aufruf: SPL name.xy
+        SPL name.x
+        SPL name
+
+"x" bestimmt das Laufwerk fuer die Eingabedatei (Endung .SPL)  und "y" bestimmt
+das Laufwerk fuer die Objektdatei (Endung .REL, L80-kompatibel).
+
+Nach dem Kompilieren muss man die resultierende Datei  "name.REL" mit L80 o.ae.
+linken. Zu diesem Zeitpunkt kann man auch zusaetzliche Module hinzufuegen.
+
+Beispiel fuer eine vollstaendige Kompilierung  eines  Hauptprogramms  PROG.SPL,
+das zwei Module MOD1.SPL und MOD2.SPL benoetigt:
+
+	SPL PROG
+	SPL MOD1
+	SPL MOD2
+	L80 MOD1,MOD2,PROG/N/E
+
+SPL benoetigt eine Z80-CPU und die daraus resultierenden  Programme  benoetigen
+ebenfalls einen Z80.  Auf SIMH schaltet SPL automatisch die  CPU  um,  wenn ein
+8080 erkannt wird.  Auf normalen Plattformen wird eine Fehlermeldung ausgegeben
+und die Ausfuehrung wird abgebrochen.
+
+2. Die Programmiersprache SPL
+=============================
+
+2.1 Vokabular
+-------------
+reservierte Symbole sind:
+
+AND        AT         BEGIN      BYTE       CASE       CONST      CONTINUE
+DIV        DO         ELSE       ELSIF      END        ENDCASE    ENDIF
+ENDLOOP    ENDWHILE   EXIT       EXPORT     EXTERNAL   FORWARD    GOTO
+IF         LABEL      LOOP       MOD        MODULE     NOT        OF
+OR         PROCEDURE  PROGRAM    REPEAT     RETURN     STATIC     THEN
+UNTIL      WHILE      WORD
+
+<<         <<=        >>         >>=        <          >           <>
+<=         >=         #          +          -          *          /
+&           @         (          )          [          ]          {
+}           =         :=         ^          ->         .          ,
+;          :           ..
+
+dabei sind synonym:
+"AND" und "&"
+"#"   und "<>"
+"->"  und "^"
+
+Beachten  Sie,  dass bei den  reservierten  Symbolen  nicht zwischen Gross- und
+Kleinschreibung unterschieden wird. Das bedeutet, dass "BEGIN",  "Begin"   oder
+"begin" alle gleichwertig sind.  Beachten  Sie  jedoch,  dass  bei  Bezeichnern
+zwischen Gross- und Kleinschreibung unterschieden wird.
+
+"{"  leitet  einen Kommentar ein und "}" beendet ihn. Kommentare duerfen  nicht
+innerhalb von Symbolen stehen (Symbole sind reservierte Symbole sowie  Strings,
+Bezeichner und Zahlen). Kommentare duerfen geschachtelt werden.
+
+Beispiel: "{ Kommentar { Schachtel }}" ist ein korrekter Kommentar
+          "{ Kommentar { Schachtel }" ist ein unvollstaendiger Kommentar
+
+Kommentare,  die als erstes Zeichen ein "$" enthalten,  sind Anweisungen an den
+Compiler. Dabei wird ausgewertet:
+
+{$Ifilename.typ } Die Datei "filename.typ"  wird nach dem Kommentar eingebunden
+(Include-Mechanismus).  Beachten Sie, dass Includes auch innerhalb von  Kommen-
+taren vorkommen koennen.  Dies ist nuetzlich fuer das  Beenden  von Kommentaren
+durch Einschliessen von "}".
+
+{$Mpositive Zahl } Die interne Groesse  M-Limit  wird auf  "positive Zahl"  ge-
+setzt. Voreinstellung ist 10. Bei Multiplikationen mit Konstanten,  die kleiner
+oder gleich  M-Limit sind,  wird zeitoptimierter Code erzeugt.  Die Kosten fuer
+eine solche Multiplikation mit x betragen in Bytes: ld(x)+4*(e-1) wobei  e  die
+Anzahl der Einsen in der Binaerdarstellung von x ist.
+
+
+2.2 Syntax
+----------
+
+Binary Digit
+============
+
+-->--+------+------+
+     |      |      |
+   ("0")  ("1")  ("_")
+     |      |      |
+     +------+------+-->-
+
+Das Unterstrichzeichen ("_") wird zur Trennung von Ziffern verwendet.
+
+*******************************************************************************
+
+Octal Digit
+===========
+
+-->-+--------+------+------+------+------+------+
+    |        |      |      |      |      |      |
+ --------    |      |      |      |      |      |
+ |Binary|  ("2")  ("3")  ("4")  ("5")  ("6")  ("7")
+ |Digit |    |      |      |      |      |      |
+ --------    |      |      |      |      |      |
+    |        |      |      |      |      |      |
+    +--------+------+------+------+------+------+-->-
+
+*******************************************************************************
+
+Digit
+=====
+
+-->-+-------+------+
+    |       |      |
+ -------    |      |
+ |Octal|  ("8")  ("9")
+ |Digit|    |      |
+ -------    |      |
+    |       |      |
+    +-------+------+-->-
+
+*******************************************************************************
+
+Hex Digit
+=========
+
+-->-+-------+------+------+------+------+------+
+    |       |      |      |      |      |      |
+ -------    |      |      |      |      |      |
+ |Digit|  ("A")  ("B")  ("C")  ("D")  ("E")  ("F")
+ -------    |      |      |      |      |      |
+    |       |      |      |      |      |      |
+    +-------+------+------+------+------+------+-->-
+
+*******************************************************************************
+
+String
+======
+
+-->-+---('"')---('chars<>"')---('"')---+
+    |                                  |
+    +---("'")---("chars<>'")---("'")---+-->-
+
+Eine Zeichenkette kann leer sein (z. B. "") und darf Wagenruecklauf und Zeilen-
+vorschub enthalten.  Ihre Groesse ist nur durch den  verfuegbaren Speicher  be-
+grenzt. 
+
+*******************************************************************************
+
+Unsigned Integer
+================
+
+            -------
+-->-+---+---|Digit|---+---------------------+
+    |   |   -------   |                     |
+    |   |             |                     |
+    |   +------<------+-------------("D")---+
+    |                                       |
+    |       -------                         |
+    +---+---|Octal|---+-------------("O")---+
+    |   |   |Digit|   |                     |
+    |   |   -------   |                     |
+    |   |             |                     |
+    |   +------<------+-------------("C")---+
+    |                                       |
+    |       --------                        |
+    +---+---|Binary|---+------------("B")---+
+    |   |   |Digit |   |                    |
+    |   |   --------   |                    |
+    |   |              |                    |
+    |   +------<-------+                    |
+    |                                       |
+    |   -------       -------               |
+    +---|Digit|---+---| Hex |---+---("H")---+
+    |   -------   |   |Digit|   |           |
+    |             |   -------   |           |
+    |             |             |           |
+    |             +------<------+           |
+    |                                       |
+    |               --------                |
+    +---------------|String|----------------+-->-
+                    --------
+
+Eine Zeichenkette, die hoechstens zwei Zeichen enthaelt, wird als Ganzzahl ohne
+Vorzeichen betrachtet. Die leere Zeichenkette hat den Wert 0.
+
+*******************************************************************************
+
+Identifier
+==========
+
+-->-("letter")---+--------------------+
+                 |                    |
+                 +------("_")-----<---+
+                 |                    |
+                 |                    |
+                 +---("letter")---<---+
+                 |                    |
+                 |    -------         |
+                 +----|Digit|-----<---+-->-
+                      -------
+
+Der Unterstrich ("_") wird verwendet,  um Bezeichner besser  lesbar zu  machen,
+ist aber nicht signifikant,  d. h.  ident = i_dent = id_ent.  Alle Zeichen sind
+signifikant,  bei Bezeichnern wird zwischen  Gross-  und Kleinschreibung unter-
+schieden und ihre Laenge ist nur durch den verfuegbaren Speicherplatz begrenzt.
+Die Sichtbarkeitsregeln entsprechen denen  anderer blockstrukturierter Sprachen
+wie z.B. PASCAL.
+
+*******************************************************************************
+
+Constant Factor
+===============
+
+                 ----------
+-->-+------------|Unsigned|------------+
+    |            |Integer |            |
+    |            ----------            |
+    |                                  |
+    |           ------------           |
+    +---("@")---| Variable |-----------+
+    |           |Identifier|           |
+    |           ------------           |
+    |                                  |
+    |           ------------           |
+    +-----------| Constant |-----------+
+    |           |Identifier|           |
+    |           ------------           |
+    |                                  |
+    |           ------------           |
+    +---("(")---| Constant |---(")")---+-->-
+                |Expression|
+                ------------
+
+Das "@" Zeichen bedeutet "Adresse von" und der folgende Bezeichner muss auf ei-
+ne bereits deklarierte globale Variable verweisen. Wenn  ein  "Constant Identi-
+fier" referenziert wird, muss man sicherstellen,  dass die Konstante  definiert
+und sichtbar ist.
+
+*******************************************************************************
+
+Constant Term
+=============
+
+    ----------
+-->-|Constant|---+------------------+------+-------+--------+--------+-->-
+    | Factor |   |                  |      |       |        |        |
+    ----------   |                ("*")  ("/")  ("DIV")  ("MOD")  ("AND")
+                 |   ----------     |      |       |        |        |
+                 +---|Constant|--<--+--<---+---<---+---<----+---<----+
+                     | Factor |
+                     ----------
+
+"/"  dient zur Division vorzeichenbehafteter  16-Bit  Zahlen  (Zahlbereich  von
+-32768 bis 32767) waehrend "DIV"  zur  Division  vorzeichenloser  16-Bit Zahlen
+dient (Zahlbereich von 0 bis 65535).  "MOD"  arbeitet ebenfalls auf vorzeichen-
+losen 16-Bit Zahlen. Da jeder vorzeichenbehafteten 16-Bit Zahl  auch  eindeutig
+eine vorzeichenlose  16-Bit Zahl entspricht,  kann die Operation "MOD" auch auf
+vorzeichenbehaftete  16-Bit Zahlen angewendet werden.  Beispielsweise ist  dann
+-1 MOD 10 = 5, da -1 der vorzeichenlosen Zahl 65535 entspricht. "AND"  bedeutet
+bitweises logisches "UND".
+
+*******************************************************************************
+
+Constant Expression
+===================
+
+    +---("+")---+
+    |           |   ----------
+-->-+-----------+---|Constant|---+------------------+------+------+-->-
+    |           |   |  Term  |   |                  |      |      |
+    +---("-")---+   ----------   |                ("+")  ("-")  ("OR")
+                                 |   ----------     |      |      |
+                                 +---|Constant|--<--+--<---+--<---+
+                                     |  Term  |
+                                     ----------
+
+"OR" steht fuer das bitweise logische Oder. Besondere Vorsicht ist bei Konstan-
+tenausdruecken geboten, die Adressen von globalen Variablen enthalten.  In die-
+sem Fall muss sichergestellt werden, dass der Ausdruck einem der beiden folgen-
+den Szenarien entspricht: 
+1) @variable +/- Konstante
+2) @variable1 - @variable2
+
+*******************************************************************************
+
+Modifiers
+=========
+
+-->---+----+---------+----------+--------------------+-->-
+      |    |         |          |                    |
+      |  ("^")     ("[")      (":")                  |
+      |    |         |          |                    |
+      +-<--+    ------------  ("[")  ------------  ("]")
+      |         |Expression|    |    | Constant |    |
+      |         ------------    +----|Expression|----+
+      |              |               ------------
+      |            ("]")
+      |              |
+      +------<-------+
+
+
+*******************************************************************************
+
+Variable
+========
+
+    ------------
+-->-| Variable |---+----+---------+----------+--------------------+-->-
+    |Identifier|   |    |         |          |                    |
+    ------------   |  ("^")     ("[")      (":")                  |
+                   |    |         |          |                    |
+                   +-<--+    ------------  ("[")  ------------  ("]")
+                   |         |Expression|    |    | Constant |    |
+                   |         ------------    +----|Expression|----+
+                   |              |               ------------
+                   |            ("]")
+                   |              |
+                   +------<-------+
+
+Das Variablenkonzept der SPL funktioniert wie folgt. "Variable Identifier"  be-
+zeichnet eine Adresse im Speicher, an der ein Speicherblock fester  Laenge  be-
+ginnt. Die Laenge wurde bei der Deklaration festgelegt. "^" bedeutet Dereferen-
+zierung und "[Expression]" fuegt einen Offset hinzu.  Die Laenge der  Variablen
+kann durch Angabe von ":[Constant Expression]" festgelegt  werden.  Die  Laenge
+ist 2, wenn kein ":[Constant Expression]" angegeben wurde  und  mindestens  ein
+"^" oder "[Expression]" vorkam. Andernfalls entspricht die Laenge dem Wert, der
+bei der Deklaration angegeben wurde.
+
+Beispiele:
+Gegeben seien folgende Deklarationen:
+WORD a,b;  BYTE c;  BYTE[100] d;
+
+dann bedeuten:
+a:=b;
+Der Inhalt der 2-Byte-Variablen b wird der 2-Byte-Variablen a zugewiesen.
+
+a^:=b;
+Der 2-Byte Wert aus Zelle b wird der 2-Byte Zelle zugewiesen,  deren Adresse in
+a zu finden ist.
+
+a:=d[4];
+Der 2-Byte Variablen a wird der Inhalt der 2-Byte Variablen  zugewiesen,  deren
+Adresse sich ergibt, wenn man zur Adresse d vier addiert.
+
+a:[1]:=c;
+Dem Byte an Adresse a wird der Inhalt des Bytes an Adresse c zugewiesen.
+
+a:=b^^[c+1]^[2]:[1];
+Der 2-Byte-Variablen an der Adresse a wird ein 2-Byte-Wert  zugewiesen,  dessen
+oberes Byte Null ist  und  dessen  unteres Byte an der Adresse liegt,  die  wie
+folgt berechnet wird:
+Man nehme die Adresse von b, ersetze sie durch den Inhalt (2 Byte), ersetze sie
+durch den Inhalt (2 Byte), addiere den Inhalt an Adresse c (1 Byte,  Upper-Byte
+ist Null), addiere 1, ersetze durch den Inhalt und fuege 2 hinzu.
+
+*******************************************************************************
+
+Factor
+======
+
+                ------------            -----------
+-->-+---("(")---|Expression|---(")")----|Modifiers|-------+
+    |           ------------            -----------       |
+    |                                                     |
+    |           ---------------------                     |
+    +-----------|Constant Identifier|---------------------+
+    |           ---------------------                     |
+    |                                                     |
+    |            ----------                               |
+    +---("@")----|Variable|-------------------------------+
+    |            ----------                               |
+    |                                                     |
+    |            -----------                              |
+    +---("@")----|Procedure|------------------------------+
+    |            -----------                              |
+    |                                                     |
+    |            ----------------                         |
+    +------------|Procedure Call|-------------------------+
+    |            ----------------                         |
+    |                                                     |
+    |            ------------------                       |
+    +------------|Unsigned Integer|-----------------------+
+    |            ------------------                       |
+    |                                                     |
+    |             --------                                |
+    +---("NOT")---|Factor|--------------------------------+
+    |             --------                                |
+    |                                                     |
+    |            ----------                               |
+    +------------|Variable|-------------------------------+-->-
+                 ----------
+
+"@" bedeutet "Adresse von" und kann fuer  alle  Variablen  (globale und lokale)
+und fuer Prozeduren verwendet werden. Der Faktor nach "NOT" muss ein boolescher
+Faktor sein.  Beachten Sie auch, dass die Variablen innerhalb von "Factor" ent-
+weder global oder lokal sein  muessen.  Auf  andere  (Zwischen-)Variablen  kann
+nicht zugegriffen werden, obwohl sie sichtbar sind.   Das Dereferenzieren eines
+"Ausdrucks" mit "^" bedeutet,  dass der  Inhalt  an der referenzierten  Adresse
+uebernommen wird.  Ein "Prozeduraufruf" ist in Wirklichkeit ein Funktionsaufruf
+und der Wert des Aufrufs ist der Wert, der mit der "RETURN"-Anweisungi zurueck-
+gegeben wird.
+
+*******************************************************************************
+
+Term
+====
+
+    --------
+-->-|Factor|---+---------------+------+-------+--------+--------+-->-
+    --------   |               |      |       |        |        |
+               |             ("*")  ("/")  ("DIV")  ("MOD")  ("AND")
+               |   --------    |      |       |        |        |
+               +---|Factor|-<--+--<---+---<---+---<----+---<----+
+                   --------
+
+"/" bedeutet Division vorzeichenbehafteter 16-Bit Zahlen,  "DIV" bedeutet Divi-
+sion  vorzeichenloser  16-Bit Zahlen.  a MOD b liefert den Rest,  der  bei  der
+Division  von  a  durch b bleibt,  wenn man a und b als  vorzeichenlose  16-Bit
+Zahlen  auffasst. Dazu siehe auch die Erklaerung von "MOD" bei "Constant Term".
+"AND"  bedeutet logisches "UND",  falls beide "Factor" boolesch sind  und  bit-
+weises logisches "UND", falls beide "Factor" numerisch sind.
+
+*******************************************************************************
+
+Simple Expression
+=================
+
+    +---("+")---+
+    |           |   ------
+-->-+-----------+---|Term|---+-------------+------+------+-->-
+    |           |   ------   |             |      |      |
+    +---("-")---+            |           ("+")  ("-")  ("OR")
+                             |   ------    |      |      |
+                             +---|Term|-<--+--<---+--<---+
+                                 ------
+
+Analog "Term".
+
+*******************************************************************************
+
+Expression
+==========
+
+    ------------
+-->-|  Simple  |---+--------------------------------+
+    |Expression|   |                                |
+    ------------   +----("=")----+                  |
+                   |             |                  |
+                   +---("<>")----+                  |
+                   |             |                  |
+                   +----(">")----+                  |
+                   |             |                  |
+                   +----("<")----+                  |
+                   |             |                  |
+                   +---(">=")----+                  |
+                   |             |                  |
+                   +---("<=")----+                  |
+                   |             |                  |
+                   +---(">>")----+                  |
+                   |             |                  |
+                   +---("<<")----+                  |
+                   |             |                  |
+                   +---(">>=")---+                  |
+                   |             |   ------------   |
+                   +---("<<=")---+---|  Simple  |---+-->-
+                                     |Expression|
+                                     ------------
+
+Die Vergleichsoperatoren ">", "<", ">=", "<=" werden zum Vergleich voni 16-Bit-
+Zahlen mit Vorzeichen verwendet. Die Vergleichsoperatoren  ">>",  "<<",  ">>=",
+"<<=" vergleichen vorzeichenlose 16-Bit-Zahlen. Sie koennen auch boolesche Wer-
+te mit den  Vergleichsoperatoren  vergleichen, die  so  definiert  sind,   dass
+false<true und false<<true. "=" und "<>" vergleichen auf  Gleichheit  bzw.  Un-
+gleichheit fuer alle Datentypen (boolesch, numerisch und Multi-Byte).
+
+*******************************************************************************
+
+Type
+====
+
+-->-+---("STATIC")---+
+    |                |
+    |                |
+    +----------------+---("BYTE")---+----------------------------------+
+                     |              |                                  |
+                     |              |                                  |
+                     |              |           ------------           |
+                     +---("WORD")---+---("[")---| Constant |---("]")---+-->-
+                                                |Expression|
+                                                ------------
+"STATIC" deklariert Variablen, die im globalen Speicherbereich (d.h.  nicht auf
+dem Stack) gespeichert sind. Dies ist der Standard fuer globale Variablen, kann
+aber auch auf Variablen innerhalb einer Prozedur oder auf Prozedurparameter an-
+gewendet werden. "WORD" entspricht zwei Bytes, BYTE" bezeichnet ein Byte.  Wenn
+ein "Konstanter Ausdruck" angegeben wird,  gibt er die Anzahl  der  Bytes  bzw.
+Woerter an.
+
+*******************************************************************************
+
+Export Declaration
+==================
+
+                     ------------
+-->-("EXPORT")---+---|Identifier|----+-------+
+                 |   ------------    |       |
+                 |                 (",")   (";")
+                 |                   |       |
+                 |                   +---+-<-+
+                 |                       |
+                 +---------<-------------+------>-
+
+Die Liste enthaelt Bezeichner  von globalen Prozeduren und globalen  Variablen,
+die anderen Modulen oder Programmen zugaenglich gemacht werden sollen. Die Pro-
+zeduren, die exportiert werden, duerfen "FORWARD" aber nicht  "EXTERNAL"  sein.
+
+*******************************************************************************
+
+Label Declaration
+=================
+
+                    ------------
+-->-("LABEL")---+---|Identifier|----+-------+
+                |   ------------    |       |
+                |                 (",")   (";")
+                |                   |       |
+                |                   +---+-<-+
+                |                       |
+                +---------<-------------+----->-
+
+Labels muessen vor ihrer Verwendung deklariert werden.
+
+*******************************************************************************
+
+Constant Declaration
+====================
+                                   +---------------->----------+
+                                   |                           |
+                    ------------   |           ------------    |
+-->-("CONST")---+---|Identifier|---+---("=")---| Constant |----+-------+
+                |   ------------               |Expression|    |       |
+                |                              ------------  (",")   (";")
+                |                                              |       |
+                |                                              +---+-<-+
+                |                                                  |
+                +-------------------<------------------------------+----->-
+
+Wenn kein Konstantenausdruck angegeben wird, erhaelt die Konstante den Wert der
+zuvor deklarierten Konstante plus eins. Dies ist nuetzlich fuer die  Definition
+von simple enumeration "types".
+
+*******************************************************************************
+
+Value
+=====
+          --------
+-->-+-----|String|-----+
+    |     --------     |
+    |                  |
+    |   ------------   |
+    +---| Constant |---+------------------------------------------+
+        |Expression|   |                                          |
+        ------------   |                   ------------           |
+                       +---(":")---("[")---| Constant |---("]")---+-->-
+                                           |Expression|
+                                           ------------
+
+Der "[Constant Expression]" in eckigen Klammern bestimmt den Speicherplatz, der
+fuer den vorangehenden Wert reserviert werden soll. Wenn der Wert eine Zeichen-
+kette ist und der  "[Constant Expression]"  kleiner als die Laenge der Zeichen-
+kette ist, wird die Zeichenkette am Ende beginnend abgeschnitten.  Beachten Sie
+auch, dass eine Zeichenkette der Laenge eins (z.B. 'P') eine Zahl mit der Stan-
+dardlaenge 2 ist. Falls die Laenge eins benoetigt wird,  muss diese  ausdrueck-
+lich angegeben werden (z. B. 'P':[1]).
+
+*******************************************************************************
+
+Variable Declaration
+====================
+
+            +---------------------------<-----------------------------+----->-
+            |                                                         |
+            |                 +-----------("EXTERNAL")-------+        |
+            |                 |                              |    +---+---+
+            |                 |            ------------      |    |       |
+            |                 |            | Constant |      |    |       |
+            |                 +---("AT")---|Expression|---+  |  (",")   (";")
+            |                 |            ------------   |  |    |       |
+    ------  |  ------------   |                           |  |    |       |
+-->-|Type|--+--|Identifier|---+---------------------------+--+----+-------+
+    ------     ------------   |                              |
+                            ("=")                            |
+                              |           -------            |
+                              +-----------|Value|------------+
+                              |           -------            |
+                              |                              |
+                              |           -------            |
+                              +-("(")--+--|Value|--+--(")")--+
+                                       |  -------  |
+                                       |           |
+                                       +--(",")-<--+
+
+
+"Type" definiert die Laenge der zu deklarierenden Variablen.  Globale Variablen
+koennen entweder mit einem Anfangswert oder einer Liste von Anfangswerten  vor-
+eingestellt werden. Die Laenge einer Variablen mit einem Initialisierer ist das
+Maximum aus der in "Type" angegebenen Laenge  und der fuer die  Initialisierung
+benoetigten Laenge. Die Initialisierung beginnt an der Startadresse der  Varia-
+blen (niedrigste Adresse). Mit "AT" koennen Sie die  absolute Startadresse  der
+Variablen angeben.
+
+Beispiele:
+BYTE a;
+WORD z = 3; { Variable z wird mit 3 initialisiert }
+BYTE[10] b,c=('Peter',0:[1]); { 'Peter' und ein Byte 0 als Initialisierung.
+                              Die Laenge von b und c ist in beiden Faellen 10 }
+BYTE d=(1,2,3,4,5*6:[5]); { Durch die Initialisierung ist die Laenge
+                            von d 2+2+2+2+5=13 }
+BYTE nc AT 80H; { Anzahl der Zeichen im Zeilenpuffer der Standardeingabe }
+
+*******************************************************************************
+
+Parameter List
+==============
+
+                +-------------------(";")-------<----------+
+                |                                          |
+                |   -----       ------------               |
+-->-+---("(")---+---|Typ|---+---|Identifier|---+---(")")---+-->-
+    |               -----   |   ------------   |           |
+    |                       |                  |           |
+    |                       +---<---(",")------+           |
+    |                                                      |
+    +------------------------------------------------------+
+
+*******************************************************************************
+
+Procedure Declaration
+=====================
+
+                   ------------  -----------            -------
+-->-("PROCEDURE")--|Identifier|--|Parameter|--(";")-+---|Block|----+-(";")-->-
+                   ------------  |List     |        |   -------    |
+                                 -----------        |              |
+                                                    +-("FORWARD")--+
+                                                    |              |
+                                                    |              |
+                                                    +-("EXTERNAL")-+
+
+"Parameterliste" entspricht einer Variablendeklaration.  Auf die Parameter kann
+aehnlich wie auf lokale Variablen zugegriffen werden.  Parameter werden nur als
+Wert uebergeben, aber Sie koennen auch die Adresse einer Variablen  uebergeben.
+Beachten Sie, dass Sie auch "STATIC"-Parameter definieren koennen und die Para-
+meteruebergabe  dann  durch Kopieren der Parameter in den  jeweiligen  globalen
+Speicherbereich erfolgt. Die "FORWARD"-Deklaration ist notwendig, wenn Sie eine
+noch  nicht definierte Prozedur aufrufen wollen.  Bei der Definition  muss  die
+komplette Parameterliste wiederholt werden und man muss sicherstellen, dass An-
+zahl und Typ der Parameter  uebereinstimmen  -  die Namen der Parameter koennen
+unterschiedlich sein.
+
+Ausserdem gibt es eine Beschraenkung fuer die maximal zulaessige  Gesamtgroesse
+der Parameter und lokalen Variablen: Der erste Parameter (oder die erste lokale
+Variable,  wenn die Prozedur keine Parameter hat) kann eine  beliebige  Groesse
+haben. Die Gesamtgroesse der uebrigen Parameter und lokalen Variablen  darf 124
+Bytes nicht ueberschreiten.
+
+Prozeduren, die als "EXTERNAL" deklariert sind, muessen in anderen Modulen oder
+als Assembler-Routinen definiert werden. Die Aufrufkonventionen sind wie folgt:
+Nichtstatische Parameter  werden in der  Reihenfolge und Groesse  auf den Stack
+geschoben, wie sie in der Parameterliste definiert wurden. Statische  Parameter
+verwenden den globalen Speicher kurz vor der Startadresse der Prozedur  (in der
+gleichen Reihenfolge und Groesse wie in der Parameterdefinition).  Die Prozedur
+wird dann mit "CALL" aufgerufen  und muss die folgenden Nachbedingungen erfuel-
+len:
+Das Akkumulatorregister <A> muss Null sein,  falls sich Parameter auf dem Stack
+befinden, muessen sie alle vom Stack entfernt worden sein,  das  Register  <IX>
+darf nicht veraendert worden sein.  Beachten Sie auch, dass Namen  fuer  Assem-
+bler-Routinen in Grossbuchstaben angegeben werden  sollten,  da M80 keine  Ein-
+traege mit Kleinbuchstaben erstellt.
+
+*******************************************************************************
+
+Block
+=====
+
+    +--------<----------+
+    |                   |
+    |   -------------   |
+-->-+---|   Label   |---+
+    |   |Declaration|   |
+    |   -------------   |
+    |                   |
+    |   -------------   |
+    +---|   Const   |---+
+    |   |Declaration|   |
+    |   -------------   |
+    |                   |
+    |   -------------   |
+    +---| Variable  |---+
+    |   |Declaration|   |
+    |   -------------   |
+    |                   |
+    |   -------------   |
+    +---| Procedure |---+
+    |   |Declaration|
+    |   -------------
+    |
+    |               -----------             ------------
+    +---("BEGIN")---|Statement|---("END")---|Identifier|-->-
+                    |Sequence |             ------------
+                    -----------
+
+Der  "Identifier" nach dem "END" ist der Name des Blocks,  also  der  Programm-
+oder Prozedurname.
+
+*******************************************************************************
+
+Statement
+=========
+
+-->-+--------------------------+---+------------------+
+    |                          |   |                  |
+    |   ------------           |   |                  |
+    |   |  Label   |           |   |   ------------   |
+    +---|Identifier|---(":")---+   +---|Assignment|---+
+        ------------               |   ------------   |
+                                   |                  |
+                                   |   -----------    |
+                                   +---|Procedure|----+
+                                   |   |  Call   |    |
+                                   |   -----------    |
+                                   |                  |
+                                   |   -----------    |
+                                   +---|  While  |----+
+                                   |   |Statement|    |
+                                   |   -----------    |
+                                   |                  |
+                                   |   -----------    |
+                                   +---|  Goto   |----+
+                                   |   |Statement|    |
+                                   |   -----------    |
+                                   |                  |
+                                   |   -----------    |
+                                   +---|   If    |----+
+                                   |   |Statement|    |
+                                   |   -----------    |
+                                   |                  |
+                                   |   -----------    |
+                                   +---|  Case   |----+
+                                   |   |Statement|    |
+                                   |   -----------    |
+                                   |                  |
+                                   |   -----------    |
+                                   +---|  Repeat |----+
+                                   |   |Statement|    |
+                                   |   -----------    |
+                                   |                  |
+                                   |   -----------    |
+                                   +---|  Loop   |----+
+                                   |   |Statement|    |
+                                   |   -----------    |
+                                   |                  |
+                                   |   -----------    |
+                                   +---|Continue |----+
+                                   |   |Statement|    |
+                                   |   -----------    |
+                                   |                  |
+                                   |   -----------    |
+                                   +---|  Return |----+
+                                   |   |Statement|    |
+                                   |   -----------    |
+                                   |                  |
+                                   |   -----------    |
+                                   +---|  Exit   |----+-->-
+                                       |Statement|
+                                       -----------
+
+*******************************************************************************
+
+Statement Sequence
+==================
+
+        -----------
+-->-+---|Statement|----+-------+-->-
+    |   -----------    |       |
+    |                (",")   (";")
+    |                  |       |
+    |                  +---+-<-+
+    |                      |
+    +--------<-------------+
+
+*******************************************************************************
+
+Assignment
+==========
+
+             ------------             -----------
+-->-+--("(")-|Expression|-(")")-("^")-|Modifiers|--+
+    |        ------------             -----------  |
+    |                                              |
+    |  ----------                                  |        ------------
+    +--|Variable|----------------------------------+-(":=")-|Expression|-->-
+       ----------                                           ------------
+
+Mit der ersten Form der Zuweisung kann man einer berechneten Adresse einen Wert
+zuweisen. Wenn die Laenge der linken Seite groesser als zwei ist (z. B. var:[6]
+) und der Ausdruck auf der rechten Seite die Laenge eins oder zwei hat, ist die
+Zuweisung noch gueltig: Die rechte Seite wird als Zwei-Byte-Wert  interpretiert
+und dem Speicherblock der rechten Seite  wiederholt zugewiesen,  bis der  Spei-
+cherblock gefuellt ist.  Falls  die  Laenge  der  linken  Seite  ungerade  ist,
+wird das letzte Byte des Speicherblocks mit dem unteren Byte der rechten  Seite
+gefuellt.
+
+Beispiele:
+WORD[2] a;
+BYTE[3] b;
+...
+a :=   0; { a[0]:[1] = 0, a[1]:[1] = 0, a[2]:[1] = 0, a[3]:[1] = 0 }
+a :=   7; { a[0]:[1] = 7, a[1]:[1] = 0, a[2]:[1] = 7, a[3]:[1] = 0 }
+a := 258; { a[0]:[1] = 2, a[1]:[1] = 1, a[2]:[1] = 2, a[3]:[1] = 1 }
+b :=   0; { b[0]:[1] = 0, b[1]:[1] = 0, b[2]:[1] = 0               }
+b :=   7; { b[0]:[1] = 7, b[1]:[1] = 0, b[2]:[1] = 7               }
+b := 258; { b[0]:[1] = 2, b[1]:[1] = 1, b[2]:[1] = 2               }
+
+*******************************************************************************
+
+Procedure Call
+==============
+
+    ------------
+-->-|Identifier|---+------------------------------------------+-->-
+    ------------   |                                          |
+                   |               ------------               |
+                   +---("(")---+---|Expression|---+---(")")---+
+                               |   ------------   |
+                               |                  |
+                               +-------(",")--<---+
+
+Die Laenge von "Expression"  muss mit der Laenge uebereinstimmen,  die  in  der
+Prozedurendeklaration fuer den jeweiligen Formalparameter angegeben  ist.   Die
+einzige Ausnahme ist, dass Byte- oder Wort-Parameter auch Wort- oder Byte-Para-
+metern zugewiesen werden koennen,  indem das obere Byte entweder ignoriert oder
+auf Null gesetzt wird.
+
+Der Bezeichner kann auch eine Variable sein.  In diesem Fall wird der  Wert der
+Variablen als Startadresse verwendet und die angegebenen Ausdruecke werden  als
+Parameter auf den Stack geschoben,  bevor der Aufruf ausgefuehrt wird.  Stellen
+Sie sicher,  dass die Variable wirklich die Startadresse einer Prozedur mit der
+richtigen Anzahl und Laenge der Parameter enthaelt,  da dies vom Compiler nicht
+ueberprueft wird.
+
+*******************************************************************************
+
+While Statement
+===============
+
+                ------------            -----------
+-->-("WHILE")---|Expression|---("DO")---|Statement|---("ENDWHILE")-->-
+                ------------            |Sequence |
+                                        -----------
+
+*******************************************************************************
+
+Goto Statement
+==============
+
+               ------------
+-->-("GOTO")---|Identifier|-->-
+               ------------
+
+"Identifier" ist ein Label, das im selben Block deklariert wurde.
+
+*******************************************************************************
+
+If Statement
+============
+
+            +----------------("ELSIF")-------<--------+
+            |                                         |
+            |  ------------             -----------   |
+-->-("IF")--+--|Expression|--("THEN")---|Statement|---+---+---+---("ENDIF")-->-
+               ------------             |Sequence |       |   |
+                                        -----------       |   |
+                                                          |   |
+                                 +-----------<------------+   |
+                                 |                            |
+                                 |              -----------   |
+                                 +---("ELSE")---|Statement|---+
+                                                |Sequence |
+                                                -----------
+
+*******************************************************************************
+
+Case Statement
+==============
+
+               ------------
+-->-("CASE")---|Expression|---("OF")---+
+               ------------            |
+                                       |
++------------------<-------------------+
+|
+|        ------------                                        -----------
++-----+--| Constant |--+------------------------+--+--(":")--|Statement|---+
+|     |  |Expression|  |                        |  |         |Sequence |   |
+|     |  ------------  |          ------------  |  |         -----------   |
+|     |                +--("..")--| Constant |--+  |                       |
+|     |                           |Expression|     |                       |
+|     |                           ------------     |                       |
+|     |                                            |                       |
+|     +----------------+----(",")---<---+-----<----+                       |
+|                      |                |                                  |
+|                      +----(";")---<---+                                  |
+|                                                                          |
++--------<-------+---("END")-------------------------<---------------------+
+                 |
+                 |              -----------
+                 +---("ELSE")---|Statement|---+---("ENDCASE")-->-
+                 |              |Sequence |   |
+                 |              -----------   |
+                 |                            |
+                 +----------------------------+
+
+Mit ".." kann man einen Bereich als Case-Label definieren, z.B. 'A'...Z'.  Fuer
+den Fall, dass keine Label uebereinstimmt,  wird der  "ELSE"-Zweig  ausgefuehrt
+(falls er existiert) oder es passiert nichts.
+
+*******************************************************************************
+
+Repeat Statement
+================
+
+                 -----------               ------------
+-->-("REPEAT")---|Statement|---("UNTIL")---|Expression|-->-
+                 |Sequence |               ------------
+                 -----------
+
+*******************************************************************************
+
+Loop Statement
+==============
+
+               -----------
+-->-("LOOP")---|Statement|---("ENDLOOP")-->-
+               |Sequence |
+               -----------
+
+Die "Statement Sequence" wird solange wiederholt abgearbeitet,  bis ein "Exit -
+Statement"  ausgefuehrt  wird.  Dann wird die Bearbeitung hinter dem  "ENDLOOP"
+fortgesetzt.
+
+*******************************************************************************
+
+Continue Statement
+==================
+
+-->-("CONTINUE")-->-
+
+Startet die einschliessende Schleife (LOOP, REPEAT oder WHILE)  von Anfang neu.
+
+*******************************************************************************
+
+Exit Statement
+==============
+
+-->-("EXIT")-->-
+
+Beendet die einschliessende Schleife,  den Block  oder das  Programm.  Beachten
+Sie, dass Sie auch Repeat- und while-Schleifen, Prozeduren oder das gerade aus-
+gefuehrte Programm verlassen koennen.
+
+*******************************************************************************
+
+Return Statement
+================
+
+                ------------
+-->-("RETURN")--|Expression|-->-
+                ------------
+
+Rueckkehr aus der umschliessenden Prozedur mit dem Wert von "Expression".
+
+*******************************************************************************
+
+Module
+======
+                                                +--------<----------+
+                                                |                   |
+                 ------------                   |   -------------   |
+-->-("MODULE")---|Identifier|---(";")---+---+---+---|   Label   |---+
+                 ------------           |   |   |   |Declaration|   |
+                                        |   |   |   -------------   |
+            +-----------<---------------+   |   |                   |
+            |                               |   |   -------------   |
+            |    -------------              |   +---|   Const   |---+
+            +----|  Export   |--------------+   |   |Declaration|   |
+                 |Declaration|                  |   -------------   |
+                 -------------                  |                   |
+                                                |   -------------   |
+                                                +---| Variable  |---+
+                                                |   |Declaration|   |
+                                                |   -------------   |
+                                                |                   |
+                                                |   -------------   |
+                                                +---| Procedure |---+
+                                                |   |Declaration|
+                                                |   -------------
+                                                |
+                                                +---(".")-->-
+
+Module koennen separat kompiliert werden. Die Kommunikation mit anderen Modulen
+und Programmen wird durch die Verwendung  von extern definierten Variablen  und
+Prozeduren erreicht.
+
+*******************************************************************************
+
+Program
+=======
+
+                  ------------            -------
+-->-("PROGRAM")---|Identifier|---+---+---|Block|---(".")-->-
+                  ------------   |   |   -------
+                                 |   |
+             +---------<---------+   |
+             |                       |
+             |   -------------       |
+             +---|  Export   |-------+
+                 |Declaration|
+                 -------------
+
+*******************************************************************************
+
+
+3. Beschreibung der vom Benutzer aufrufbaren Laufzeitprozeduren
+===============================================================
+
+PROCEDURE BDOS(WORD func, input);EXTERNAL;
+Die CP/M-Funktion "func" wird ausgefuehrt. Ein beliebiger Eingabeparameter wird
+durch "input" und ein beliebiger Ausgabewert wird in <HL> zurueckgegeben  (BDOS
+muss als Funktion aufgerufen werden, wenn der Ausgabewert von Interesse ist).
+
+PROCEDURE BIOS(WORD func, input);EXTERNAL;
+Die BIOS-Funktion Low-Byte von "func" wird ausgefuehrt. Ein beliebiger Eingabe-
+parameter wird durch "input" angegeben. <HL> enthaelt den Ausgabewert, der dem
+Wert von <A> entspricht, wenn das obere Byte von "func" 0 war, ansonsten <HL>.
+
+PROCEDURE LAST;EXTERNAL;
+Das Register <HL> wird auf die niedrigste Adresse gesetzt, die nicht vom
+Programm verwendet wird. LAST muss als Funktion aufgerufen werden, um diesen
+Wert zu verwenden.
+
+PROCEDURE HALT;EXTERNAL;
+Das Programm wird sofort beendet und es wird zu CP/M zurueck gekehrt.
+
+PROCEDURE STPSUB;EXTERNAL;
+Loescht die Datei "A:$$$.SUB". Dies stoppt Submit-Auftraege und ist nuetzlich
+fuer ein Programm, das einen Fehlerzustand feststellt, das auch alle anstehen-
+den Submit-Jobs stoppt.
+
+PROCEDURE OUTPOR(WORD port, data);EXTERNAL;
+Sendet das untere Byte von "data" an den Port, der im unteren Byte von "port"
+angegeben ist.
+
+PROCEDURE INPORT(WORD port);EXTERNAL;
+Liest ein Byte von dem Port der im unteren Byte von "port" angegeben ist und
+legt es in <HL> ab (<H> ist garantiert NULL). INPORT muss als Funktion aufge-
+rufen werden, um das gelesene Byte benutzen zu koennen.
+
+PROCEDURE DELAY(WORD x);EXTERNAL;
+Fuehrt genau 1000 * x t-states aus. Ein t-state benoetigt einen Zyklus der CPU,
+z.B. kann eine 4 MHz CPU 4'000'000 t-states pro Sekunde ausfuehren. Typische
+Operationen erfordern zwischen 4 und bis zu 23 t-Zustaenden.
+
+PROCEDURE REBOOT;EXTERNAL;
+Rebootet Altair, in dem in Adresse 0FF00H eingesprungen wird.
+
+
+4. Beschreibung aller zum SPL - System gehoerenden Dateien
+==========================================================
+
+SPL     .COM  ; SPL compiler
+SPL     .SPL  ; SPL compiler source in SPL
+STABEGIN.INC  ; contains "{" (disable statistics) or empty (enable statistics)
+STAEND  .INC  ; contains "}" (disable statistics) or empty (enable statistics)
+SPL     .TXT  ; this file - description of the language and the system
+
+SPLRTLB .REL  ; runtime library
+SPLRTLB .SUB  ; create SPLRTLB.REL
+
+MAKESPL .SUB  ; rebuild SPL and the runtime system
+C       .SUB  ; compile an SPL program
+
+INC     .SPL  ; version number incrementer
+SPL     .DAT  ; part of version number for SPL.COM
+SPLRTLB .DAT  ; part of version number for SPLRTLB.REL
+
+CERR    .SPL  ; utility to create splerror.dat from err.txt
+CERR    .SUB  ; automate creation of splerror.dat
+ERR     .TXT  ; all SPL error messages in readable form
+SPLERROR.DAT  ; all SPL error messages for SPL.COM
+RELDUMP .SPL  ; utility for dumping .REL files
+SYN     .SPL  ; create many syntax errors for testing purposes
+SYNL1   .SPL  ; used by SYN.SPL
+SYNL2   .SPL  ; used by SYNL1.SPL
+
+MST     .SPL  ; module for self test program
+ST      .SPL  ; self test program
+STC     .SUB  ; create and execute self test
+
+AND     .MAC  ; define .AND, 16-bit, bitwise AND
+BDOS    .MAC  ; define BDOS for calling the CP/M BDOS functions
+BEQBNE  .MAC  ; define .BEQ and .BNE, boolean comparison
+BIOS    .MAC  ; define BIOS for calling BIOS functions
+BTI     .MAC  ; define .BTI, bool to integer conversion
+DCHS    .MAC  ; define .DCH, 16-bit sign change for register <DE>
+DELAY   .MAC  ; define DELAY, execute an exact number of t-states
+DIV     .MAC  ; define .WDV and .MOD, unsigned 16-bit division and modulo
+DSP     .MAC  ; define .DSP, treat top of stack as address to CALL
+E0H     .MAC  ; define .E0H, is <HL> equal to zero
+HCHS    .MAC  ; define .HCH, 16-bit sign change for register <HL>
+IEQ     .MAC  ; define .IEQ, 16-bit equality
+IGE     .MAC  ; define .IGE, .IGX, .UGE and .UGX, 16-bit signed greater or
+			equal and unsigned greater or equal + swapped versions
+ILT     .MAC  ; define .ILT and .ILX, 16-bit signed less than or equal +
+			swapped version
+IND     .MAC  ; define .IND, jump table dispatcher
+INE     .MAC  ; define .INE, 16-bit not equal comparison
+INPORT  .MAC  ; define INPORT
+IOR     .MAC  ; define .IOR, 16-bit, bitwise OR
+ITB     .MAC  ; define .ITB, integer to bool conversion
+LAST    .MAC  ; define LAST
+MUL     .MAC  ; define .MUL, 16-bit multiplication
+NEQ     .MAC  ; define .NEQ and .NNE, multi byte equality comparison
+OUTPOR  .MAC  ; define OUTPOR
+R0V     .MAC  ; define .R0X and .R0V, return from procedure
+REBOOT  .MAC  ; define REBOOT
+RPV     .MAC  ; define .EP0, .EPV, .EPX, .RP0, .RPV, .R20, .R40, .RX0, .RMV2
+              ; procedure entry and return
+RXV     .MAC  ; define .RXV, procedure return
+SDIV    .MAC  ; define .DIV, 16-bit signed division
+START   .MAC  ; define .STA, .LAST, .FIN, CPUTYP, STPSUB and HALT
+STC     .MAC  ; define .STC, fill byte array with copies of <HL>
+ULT     .MAC  ; define .ULT and .ULX, unsigned less than + swapped version
+
+
+5. Error messages
+=================
+
+This list is only needed if the compiler is run without SPLERROR.DAT.
+
+ 01 Error in number
+ 02 ENDIF or ELSIF expected
+ 03 Use ":=" instead of "="
+ 04 Cannot assign boolean value
+ 05 Wrong type
+ 06 "^" expected
+ 07 Too few parameter
+ 08 CONTINUE outside of REPEAT, WHILE or LOOP loop
+ 09 Parameter list expected
+ 10 Boolean expression expected
+ 11 DO expected
+ 12 THEN expected
+ 13 UNTIL expected
+ 14 RETURN outside of a procedure
+ 15 ":=" expected
+ 16 Too many parameters
+ 17 Can only compare numeric or boolean values
+ 18 ENDWHILE expected
+ 19 Type of actual parameter does not match formal parameter
+ 20 ENDIF expected
+ 21 Size cannot be zero
+ 23 ":" expected
+ 24 ";" or "," expected
+ 25 ENDLOOP expected
+ 28 Cannot jump out of block
+ 31 Identifier expected
+ 32 Illegal label
+ 34 Identifier must be variable or procedure
+ 38 Division by 0
+ 39 Modulo with 0
+ 41 Identifier already defined
+ 43 "=" expected
+ 44 BYTE or WORD expected
+ 45 "]" expected
+ 46 "[" expected
+ 49 Cannot initialize local variable
+ 51 ")" " expected
+ 54 Program too complex
+ 55 ")" or "," expected
+ 56 ";" expected
+ 58 Block contains undefined but used label
+ 59 Variable expected
+ 60 Global variable expected
+ 61 Recursive constant declaration
+ 62 Constant expected
+ 63 Constant factor cannot start with this symbol
+ 65 BEGIN, LABEL, CONST, BYTE, WORD, PROCEDURE expected
+ 66 END expected
+ 67 Identifier is not name of this block
+ 68 PROGRAM or MODULE expected
+ 69 "." expected
+ 70 Variable must be local or global
+ 71 Numerical value expected
+ 72 Boolean expression expected
+ 76 Numeric factor expected
+ 79 Simple boolean expression expected
+ 81 OF expected
+ 82 Duplicate case entry
+ 83 ENDCASE expected
+ 84 Symbol exported but not declared
+ 86 Parameter list does not match previous
+ 87 Procedure declared forward but not defined
+ 88 End of file expected
+ 89 Recursive include not allowed
+ 90 Include file does not exist
+ 91 Error writing REL file
+ 92 Internal compiler error
+ 93 Constant has relocatable component
+ 94 Cannot export this kind of identifier
+ 95 Total size of local variables and parameters too large
+ 97 Illegal use of @-operator in constant expression
+
+
+6. Hinweise zur platzsparenden Kodierung
+========================================
+
+Wenn Sie die folgenden Hinweise beachten, verringert sich die Groesse des
+generierten Codes.
+
+- Globale und statische Variablen benoetigen in der Regel weniger Platz
+- Vermeiden Sie nicht-statische, bytegrosse formale Parameter, sondern
+  verwenden Sie stattdessen die Groesse von Woertern
+  Beispiel:
+  Anstelle von
+      PROCEDURE p(BYTE b);
+            BEGIN
+            b := 1
+            END p;
+
+  ist es besser, zu schreiben
+      PROCEDURE p(WORD b);
+            BEGIN
+            b:[1] := 1
+            END p;
+
+- Operationen ohne Vorzeichen sind in der Regel kleiner als Operationen mit
+  Vorzeichen
+- Vermeiden Sie teure Operationen:
+  - Zuweisung von Arrays oder deren Uebergabe als Parameter
+  - @-Operator von lokalen, nicht-statischen Variablen oder Parametern
+  - Prozeduren, die Parameter und lokale Variablen haben
+  - Case-Anweisung mit vielen unbenutzten Labels
+- Wenn mehreren Variablen derselbe Wert zugewiesen werden muss, setzen Sie sie
+  nacheinander ein
+  Beispiel: a:=1 , b:=1 , c:=2 ist besser als a:=1 , c:=2 , b:=1
+- Verwenden Sie nach Moeglichkeit die Konstanten 0, 1 und 2
+  Beispiel: a := a + 1 erzeugt effizienteren Code als a := a + 3
+- Achten Sie darauf, dass auf EXIT-, CONTINUE- oder RETURN-Anweisungen kein
+  ELSE oder ELSIF folgt. Beispiel:
+  Anstelle von
+    IF    ch = 'A'
+    THEN  EXIT
+    ELSIF ch = 'U'
+    THEN  ...
+    ENDIF
+
+  ist es besser zu schreiben
+    IF    ch = 'A'
+    THEN  EXIT
+    ENDIF;
+    IF    ch = 'U'
+    THEN ...
+
+
+
+

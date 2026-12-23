@@ -1,0 +1,44 @@
+a:pause
+;
+a:3setdef *,c,a,b [temporary=C:,iso,order=(com,sub)]
+;
+pause
+type a:info.txt [Page]
+pause
+;
+; The following ydsk-files can be mounted by deleting the ';' at the begin of
+; the line before the sys command. To editing the file use "ws profile.sub".
+;
+sys mount d disksort		    ; source of the Disksort program (DIR)
+;sys mount d disksort/original	    ; source of the Disksort program (DIR)
+;sys mount d disksort-2		    ; source of the Disksort program (DIR)
+sys mount e disksort.ydsk	    ; submit examples to compile Disksort
+sys mount f zinc.ydsk               ; CP/M Utilities of the ZINC projekt
+sys mount g test-utils-1.10.ydsk    ; Testutilities with ZEXALL.COM
+sys mount h hi-c-z280-compiler.ydsk ; Hitech Z80/Z280 C-Compiler
+sys mount i unixlike.ydsk           : Unixlike utilites for CP/M
+;sys mount j mmu-utils.ydsk          ; testprograms when I develope the MMU
+sys mount j cpu280_2pt.ydsk          ; cpu280 BIOS3 Sourcen
+sys mount k kermit_szrz.ydsk        ; comunication programm for serial line
+sys mount l spl.ydsk                ; programming language "SPL"
+;sys mount l cpm3-source.ydsk       ; CP/M 3 Sourcen
+sys mount m turbo-modula-2.ydsk    ; Borlands Turbo-Modula-2 (new)environment
+;sys mount m turbo-pascal.ydsk       ; Borlands Turbo-Pascal 3.01A
+sys mount n testdsk.ydsk            ; Testdisk
+;sys mount n turbo-modula-2_OLD.ydsk
+;sys mount n turbom2.ydsk	; Testdisk
+;sys mount o turbom2-v210.ydsk	; Testdisk
+sys mount o testdskkk.ydsk   ; Testdisk
+;sys mount o zsm4-source.ydsk   ; Source of ZSM4 V4.4 Macro Assembler (GPLv2)
+;sys mount o pli14.ydsk         ; PL/I-80 Compiler V1.4
+;sys mount o pli14-agl.ydsk
+;sys mount o test.ydsk		; Testdisk
+;sys mount o xxxx.ydsk		; Testdisk 2M
+sys mount p bios3-zsm4.ydsk    ; sources CP/M 3.1 BIOS for assemble with ZSM4
+;sys mount p x.ydsk
+;
+;Set D: readonly
+set d: [ro]
+;
+i
+; END of profile.sub

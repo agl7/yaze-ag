@@ -1,0 +1,20 @@
+	.Z80
+
+CPM	EQU	0005H	
+	ENTRY	BDOSHL
+	
+;	PROCEDURE BDOSHL(WORD function, input);	EXTERNAL;
+;	result of call is returned in <HL> 
+BDOSHL:	POP	HL		; <HL> := return address
+	POP	DE		; <DE> := input
+	EX	(SP),HL		; <HL> := function, return address on stack
+	LD	C,L		; load function code
+	PUSH	IX		; sometimes the BDOS modifies <IX>
+				; SPL assumes no change
+	CALL	CPM		; execute CP/M BDOS function, <HL> contains result
+	POP	IX		; restore <IX>
+	XOR	A		; SPL expects <A> to be cleared
+	RET
+
+	END
+

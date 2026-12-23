@@ -1,0 +1,12 @@
+
+--> FILE:  D       .SUB		CRC = B9 A1
+--> FILE:  DD      .SUB		CRC = 02 B3
+--> FILE:  CCZ     .COM		CRC = DA A7
+--> FILE:  0-README.1ST		CRC = BF CA
+--> FILE:  1-README.1ST		CRC = F7 36
+--> FILE:  DDD     .SUB		CRC = 86 90
+--> FILE:  DISKSORT.MAK		CRC = 66 DF
+--> FILE:  LIESMICH.1ST		CRC = DF D1
+--> FILE:  MYLIB   .REL		CRC = A5 64
+--> FILE:  STDIO   .H  		CRC = F2 97
+--> FILE:  XXXMAIN .REL		CRC = F6 9F

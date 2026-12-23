@@ -1,0 +1,105 @@
+	title	'Transfer control to the yaze system monitor'
+; Only expect this command to work when running under Yet Another Z80
+; Emulator (yaze).  It will halt a real Z80.
+	.z80
+
+	maclib	yazebios
+;
+	aseg
+	org	1000h
+;
+	ld	hl,mmutab0	; HL -> MMUTabelle 0
+	halt			; call yaze-bios
+	db	y_loadmmutab	; func: load MMUtab
+	nop
+;
+	cp	a,0ffh
+	jp	z,fin		; a=0ffh --> finish ohne ausdruck
+;
+	halt
+	db	y_printmmu	; MMUtabelle ausdrucken
+	nop
+;
+	ld	a,(mmutab0)	; MMUtabelle die selectiert werden soll
+	halt
+	db	y_mmutsel		; MMUtable selectieren
+;
+	halt
+	db	y_printmmu	; MMUtabelle ausdrucken
+	nop
+;
+	ld	hl,0
+	ld	de,8000h
+	ld	bc,1000h
+	ldir			; page 0 to page 20h kopieren
+;
+;
+	ld	hl,mmutab1	; HL -> MMUTabelle 1
+	halt			; call yaze-bios
+	db	y_loadmmutab	; func: load MMUtab
+	nop
+;
+	halt
+	db	y_printmmu	; MMUtabelle ausdrucken
+	nop
+;
+
+
+fin:	ld	de,0ffffh	; all drives 
+	ld	c,37	;  reset drives in case of mount/dismount etc.
+	call	5	;  bdos call
+
+	jp	boot	;  reboot
+
+;
+; MMU load-table
+;
+mmutab0:db	2	; MMUtabelle Nummer 1
+	;
+	db	0	; 0x00000	0 <-------------- !!!!!!!!
+	db	01h	; 0x01000	1
+	db	02h	; 0x02000	2
+	db	10h	; 0x10000	3 (3000H)
+	db	11h	; ...		4
+	db	12h	;		5
+	db	13h	;		6
+	db	14h	;		7
+	db	20h	; 0x20000	8 <--------------- !!!!!!!!
+	db	16h	;		9
+	db	1dh	;		10
+	db	1eh	;		11
+	db	0ch	;		12 (C000H)
+	db	0dh	;		13
+	db	0eh	;		14
+	db	0fh	;		15
+	;
+	db	0
+	db	0
+	db	0
+;
+;
+mmutab1:db	2	; MMUtabelle Nummer 1
+	;
+	db	20h	; 0x00000	0 <------------------ !!!!!!!!
+	db	01h	; 0x01000	1
+	db	02h	; 0x02000	2
+	db	10h	; 0x10000	3 (3000H)
+	db	11h	; ...		4
+	db	12h	;		5
+	db	13h	;		6
+	db	14h	;		7
+	db	15h	;		8 <------------------- !!!!!!!
+	db	16h	;		9
+	db	1dh	;		10
+	db	1eh	;		11
+	db	0ch	;		12 (C000H)
+	db	0dh	;		13
+	db	0eh	;		14
+	db	0fh	;		15
+	;
+	db	0
+	db	0
+	db	0
+
+	end
+

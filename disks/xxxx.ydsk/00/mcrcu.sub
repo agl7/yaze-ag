@@ -1,0 +1,9 @@
+; Assemble crc3216.z80 and Compile printhex.spl and crcx.spl to yield
+; CRCX.COM and CRCX.SYM respectively
+ifnew crc3216u.z80
+:z80asm crc3216u
+ifnew printhex.spl
+:spl printhex
+spl crcx
+l80 crcx,printhex,crc3216u,crcxu/n/y/e
+3erase crcx.rel

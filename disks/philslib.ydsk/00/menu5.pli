@@ -1,0 +1,505 @@
+
+MENU:PROC OPTIONS(MAIN);
+
+DCL
+
+/* Philslib functions - ver 11.03.86 */
+
+OUTP				ENTRY (FIXED,FIXED),
+PEEK				ENTRY (FIXED) RETURNS (FIXED),
+POKE				ENTRY (FIXED,FIXED),
+DELAY				ENTRY (FIXED),
+GRDR				ENTRY RETURNS(CHAR(1)),
+GECO				ENTRY RETURNS(CHAR(1)),
+DIR				ENTRY (CHAR(1)) RETURNS (CHAR(11)),
+
+/* Program variables */
+
+FEND				BIT(1) STATIC INIT ('0'B),
+(LINE,FLINE,TO,FROM,MDATE)	CHAR(80) VAR STATIC INIT(' '),
+(OUT,DAY,MESSAGES,TC)		FILE,
+TCNUM(8,12)			FIXED,
+(I,J,K,L,M,LINE_NO,AN,TEST_C)	FIXED,
+(OPT,C)				CHAR(1)  VAR,
+MSGLIST(50)			CHAR(80) VAR,
+MTEMP(5)			CHAR(80) VAR,
+DATE				CHAR(80) VAR,
+DIRLIST(65)			CHAR(11),
+ECODES(80)			CHAR(5),
+FNAME				CHAR(14),
+NUMFILES			FIXED;
+
+%REPLACE			TRUE  BY '1'B;
+%REPLACE			FALSE BY '0'B;
+/*****************************************************************************/
+
+OPEN FILE(OUT) STREAM OUTPUT TITLE ('$PUN');
+
+CALL POKE(-3511,2);			/* MODEM PORT=PUN/RDR */
+CALL POKE(-3510,2);
+CALL GET_DATE;
+CALL LOAD_MESSAGES;
+CALL LOAD_TC_INFO;
+CALL READ_DIR;				/* READ DIRECTORY */
+CALL READ_ECODES;
+CALL DTR_ON;
+
+DO WHILE('1'B);
+
+	CALL DTR_ON;
+	
+	PUT LIST(ASCII(31),'MONITORING...');
+	PUT SKIP(2);
+
+	CALL LOGON;
+
+	CALL PRINT
+	('^M^J20120 - MAC experimental BBS - please report any bugs to Phil.');
+
+	CALL PRINT
+	('Answer menu options with a single character.  (No RETURN).');
+
+	CALL PRINT
+	('Please log off properly when finished... DON''T just hang up.');
+
+	CALL PRINT
+	('Updated with figures for: '); CALL PRINT(DATE);
+
+	CALL PRINT('^M^J');
+
+	OPT=(' ');
+	DO WHILE (OPT^='0');
+
+		CALL PRINT('^M^JMENU -^M^J');
+
+		CALL PRINT('1=Read Daily Cumulative Results.');
+		CALL PRINT('2=Leave a message for MAC.');
+		CALL PRINT('3=Read the last 10 messages.');	
+		CALL PRINT('4=Information on disc.');
+		CALL PRINT('5=Leave a request for failure files.');
+		CALL PRINT('0=Log off.');
+
+		CALL PRINT ('Option ?  ');
+
+		OPT=GECO();
+
+		IF OPT='1' THEN CALL LIST;  ELSE
+		IF OPT='2' THEN CALL MSG;   ELSE
+		IF OPT='3' THEN CALL READM; ELSE	
+		IF OPT='4' THEN CALL READFILES; ELSE
+		IF OPT='5' THEN CALL FF_REQ; ELSE
+		IF OPT='0' THEN CALL LOGOFF;
+		ELSE CALL PRINT(' ? ');
+	END;
+END;
+/*****************************************************************************/
+LOGON:PROC;
+	DO WHILE (INDEX(LINE,'HELLO')=0);
+		CALL GETLINE;
+		CALL PRINT(LINE);
+	END;
+
+	LINE=(' ');
+	PUT LIST(ASCII(7));			/* BEEP */
+	PUT SKIP LIST('CALL RECEIVED...');
+	PUT SKIP(2);
+CALL DELAY(1);
+END LOGON;
+/*****************************************************************************/
+
+LOGOFF:PROC;
+PUT SKIP LIST('CLEARED DOWN.');
+CLOSE FILE(DAY);
+
+CALL PRINT('^M^JThanks for calling, clear down now.^M^J');
+CALL PRINT('^M^J');
+
+CALL OUTP(17,5);		/* REG'R 5*/
+CALL OUTP(17,42);		/* DTR OFF */
+
+CALL DELAY(15);
+
+END LOGOFF;
+/*****************************************************************************/
+
+PRINT:PROC (PLINE);
+DCL PLINE CHAR(80) VAR;
+PUT FILE(OUT) EDIT(PLINE)(A);
+PUT FILE(OUT) SKIP;
+PUT SKIP LIST(PLINE);
+END PRINT;
+
+/*****************************************************************************/
+
+LIST:PROC;
+PUT FILE(OUT) SKIP(2);
+OPT=(' ');
+DO WHILE ((OPT<'0') ! (OPT>'7'));
+
+	CALL PRINT('^M^JArea required ? ^M^J');
+	CALL PRINT('1=Barnsley');
+	CALL PRINT('2=Chesterfield & Hope valley');
+	CALL PRINT('3=Doncaster');
+	CALL PRINT('4=Rotherham');
+	CALL PRINT('5=Worksop');
+	CALL PRINT('6=Sheffield');
+	CALL PRINT('7=All cumulative results (14 minutes) & auto log off.');
+	CALL PRINT('0=Abort & return to previous menu.');
+	CALL PRINT('^M^J');
+
+	CALL PRINT ('Option ?  ');
+
+	OPT=GECO();
+	IF VERIFY(OPT,'0123456789')=0 THEN I=OPT;
+	ELSE I=0;
+END;
+IF I=0 THEN OPT='1'; ELSE				/* RETURN TO PREV MENU */
+
+IF I=7 THEN CALL FULL_DC;
+ELSE
+DO;
+	CALL PRINT
+('This takes a while, please don''t type anything until the menu reappears.');
+	CALL PRINT('^M^J^JDAILY CUMULATIVE RESULTS FOR:-');
+	CALL PRINT(DATE);
+
+	OPEN FILE(DAY) STREAM INPUT;
+	TEST_C=0;
+
+	DO J=2 TO TCNUM(I,1)+1;				/* REQUIRED TC'S */
+
+		DO WHILE (TEST_C^=TCNUM(I,J));		/* FIND 1ST REQ'D */
+			READ FILE(DAY) INTO (FLINE);
+			IF LENGTH(FLINE)=22 THEN TEST_C=TEST_C+1;
+		END;
+
+		DO WHILE (LENGTH(FLINE)^=2);
+			READ FILE(DAY) INTO (FLINE);
+		
+			IF SUBSTR(FLINE,1,10)^=('          ') THEN
+			PUT FILE(OUT) EDIT('          ')(A);
+
+			CALL PRINT(SUBSTR(FLINE,1,LENGTH(FLINE)-2));
+		END;
+	END;
+END;
+CLOSE FILE(DAY);
+IF OPT^='0' THEN OPT='1';				/* RESTORE OPTION */
+END LIST;
+/*****************************************************************************/
+FULL_DC:PROC;
+CALL PRINT ('^M^JSince this takes a long time, you will be logged off when');
+CALL PRINT ('print is finished, to save you having to wait.^M^J^J');
+
+OPEN FILE(DAY) STREAM INPUT;
+DO WHILE (INDEX(FLINE,'COMPLET')=0);
+	READ FILE(DAY) INTO (FLINE);
+	IF SUBSTR(FLINE,1,10)^=('          ') THEN
+	PUT FILE(OUT) EDIT('          ')(A);
+	CALL PRINT(SUBSTR(FLINE,1,LENGTH(FLINE)-2));
+END;
+CALL PRINT('^M^JAuto log-off...^M^J');
+OPT='0';						/* AUTO LOG OFF */
+CALL LOGOFF;
+END FULL_DC;
+/*****************************************************************************/
+
+LOAD_MESSAGES:PROC;
+
+PUT SKIP LIST('Loading message file...');
+OPEN FILE(MESSAGES) STREAM INPUT;
+
+DO LINE_NO=1 TO 50;
+	READ FILE(MESSAGES) INTO (MSGLIST(LINE_NO));
+END;
+
+CLOSE FILE(MESSAGES);
+
+END LOAD_MESSAGES;
+/*****************************************************************************/
+MSG:PROC;
+
+/* MESSAGES TO DISC */
+
+CALL PRINT('^M^JWho is the message to ?');
+CALL GETLINE;
+TO=SUBSTR(LINE,1,LENGTH(LINE)-2);
+CALL PRINT('^M^JWho is the message from ?');
+CALL GETLINE;
+FROM=SUBSTR(LINE,1,LENGTH(LINE)-2);
+CALL PRINT('^M^JWhat is todays date ?');
+CALL GETLINE;
+MDATE=SUBSTR(LINE,1,LENGTH(LINE)-2);
+MTEMP(1)=
+('*** To ')!!(TO)!!(' from ')!!(FROM)!!(' dated ')!!(MDATE)!!(' ***^M^J');
+
+CALL PRINT('^M^JEnter your message now, max 4 lines, RETURN for empty lines.');
+
+DO LINE_NO=2 TO 5;
+	PUT FILE(OUT) EDIT(LINE_NO-1,'> ') (SKIP,F(1),A);
+	CALL GETLINE;
+	MTEMP(LINE_NO)=LINE;
+END;
+
+CALL PRINT('^M^JMessage reads:^M^J');
+
+DO LINE_NO=1 TO 5;
+	CALL PRINT(MTEMP(LINE_NO));
+END;
+
+CALL PRINT('^M^J* Save or Abort ? S/A ? ');
+OPT=GECO();
+IF (OPT=('S') ! OPT=('s')) THEN CALL SAVEM;
+ELSE
+CALL PRINT('^M^J* Aborted *');
+OPT='2';						/* RESTORE OPTION */
+END MSG;
+/*****************************************************************************/
+SHIFT:PROC;
+/* SHIFT DOWN 5 */
+DO LINE_NO=45 TO 1 BY (-1);
+	MSGLIST(LINE_NO+5)=MSGLIST(LINE_NO);
+END;
+
+DO LINE_NO=1 TO 5;
+	MSGLIST(LINE_NO)=(' ');		/* CLEAR TOP 5 */
+END;
+
+END SHIFT;
+/*****************************************************************************/
+SAVEM:PROC;
+CALL SHIFT;				/* MAKE ROOM, COPY IT IN */
+DO LINE_NO=1 TO 5;
+	MSGLIST(LINE_NO)=MTEMP(LINE_NO);
+END;
+
+CLOSE FILE(MESSAGES);
+OPEN FILE(MESSAGES) STREAM OUTPUT;
+
+DO LINE_NO=1 TO 50;
+	WRITE FILE(MESSAGES) FROM (MSGLIST(LINE_NO));
+END;
+
+CLOSE FILE(MESSAGES);
+PUT LIST(ASCII(7));			/* BEEP */
+CALL PRINT('^M^J* Saved *');
+END SAVEM;
+
+/*****************************************************************************/
+READM:PROC;
+CALL PRINT('^M^J^JMessages stored: (in reverse order)^M^J^J');
+
+DO LINE_NO=1 TO 50;
+	IF SUBSTR(MSGLIST(LINE_NO),1,4)=('*** ') THEN CALL PRINT(' ');
+	IF LENGTH(MSGLIST(LINE_NO)) >3
+	THEN CALL PRINT(SUBSTR(MSGLIST(LINE_NO),1,LENGTH(MSGLIST(LINE_NO))-1));
+END;
+
+CALL PRINT('^M^J* No (more) messages.');
+
+END READM;
+/*****************************************************************************/
+LOAD_TC_INFO:PROC;
+PUT SKIP LIST('Loading test circuit information...');
+OPEN FILE(TC) STREAM INPUT;
+GET FILE(TC) LIST(AN);			/* NUMBER OF AREAS */
+
+DO L=1 TO AN;
+	GET FILE(TC) LIST(I);			/* EXCHANGE AREA 1-6 */
+	GET FILE(TC) LIST(J);			/* NUMBER TO READ */
+	TCNUM(I,1)=J;
+
+	DO K=1 TO J;
+		GET FILE(TC) LIST(M);
+  		TCNUM(I,K+1)=M;
+	END;
+END;
+CLOSE FILE(TC);
+END LOAD_TC_INFO;
+/*****************************************************************************/
+GET_DATE:PROC;
+
+OPEN FILE(DAY) STREAM INPUT;
+READ FILE(DAY) INTO (FLINE);				/* PRINT DATE */
+DATE=SUBSTR(FLINE,1,8);
+CLOSE FILE(DAY);
+END GET_DATE;
+/*****************************************************************************/
+GETLINE:PROC;
+/* READ CHARACTERS INTO 'LINE' ECHOING TO VDU AND CALLER. ALLOW FOR BS ETC */
+C=('');
+LINE=('');
+DO WHILE (C^=ASCII(13) & LENGTH(LINE)<79);
+	C=GECO();
+	IF C=ASCII(10) THEN C=('');			/* IGNORE LF       */
+	IF (C=ASCII(8) ! C=ASCII(127)) & LENGTH(LINE)>1
+	THEN LINE=SUBSTR(LINE,1,LENGTH(LINE)-1);	/* BS OR DEL       */
+	ELSE
+	LINE=(LINE) !! (C);				/* ADD VALID CHARS */
+END;
+LINE=LINE !! ASCII(10);					/* ADD A LINE FEED */
+END GETLINE;
+/*****************************************************************************/
+READ_DIR:PROC;
+PUT SKIP LIST('Loading disc directory...');
+I=0;
+DO WHILE (INDEX(LINE,'%%%%%%%%%%%')=0);
+	I=I+1;
+	LINE=DIR('A');
+	DIRLIST(I)=LINE;
+/*	PUT SKIP LIST(I,' - ',LINE);		*/
+END;
+NUMFILES=I-1;
+END READ_DIR;
+/*****************************************************************************/
+
+DTR_ON:PROC;
+CALL OUTP(17,5);			/* REG'R 5*/
+CALL OUTP(17,170);			/* DTR ON */
+END DTR_ON;
+/*****************************************************************************/
+READFILES:PROC;
+PUT FILE(OUT) SKIP(2);
+OPT=(' ');
+DO WHILE ((OPT<'0') ! (OPT>'9'));
+
+	CALL PRINT('^M^JFile to read ?');
+	J=0;					/* J=OPTION NUMBER */
+	DO I=1 TO NUMFILES;
+		IF SUBSTR(DIRLIST(I),9,3)='INF' THEN
+		DO;
+			J=J+1;
+			PUT FILE(OUT) EDIT (J,'=',DIRLIST(I))
+			(SKIP,F(1),A,A);
+			PUT EDIT (J,'=',DIRLIST(I))
+			(SKIP,F(1),A,A);
+
+		END;
+	END;
+	CALL PRINT('^M^J9=Full list of files on disc.');
+	CALL PRINT('0=Abort & return to previous menu.');
+	CALL PRINT('^M^J');
+
+	CALL PRINT ('Option ?  ');
+
+	OPT=GECO();
+	IF VERIFY(OPT,'0123456789')=0 THEN I=OPT;
+	ELSE I=0;
+
+END;
+
+IF I=0 THEN OPT='4'; ELSE				/* RETURN TO PREV MENU */
+
+IF OPT='9' THEN
+DO;
+	CALL PRINT('^M^JDrive A: files:^M^J');
+	L=0;
+	DO J=1 TO NUMFILES;
+		PUT FILE(OUT) EDIT
+		(SUBSTR(DIRLIST(J),1,8) !!'.'!! SUBSTR(DIRLIST(J),9,3) !!
+		'  :  ')(A);
+		L=L+1;
+		IF L=4 THEN DO;
+	  	 	    L=0; CALL PRINT(' ');
+			    END;
+	END;
+END; 
+
+ELSE
+
+DO;
+
+	/* OPTION SELECTED FROM MENU, SO FIND .INF FILE... */
+	M=0;
+
+	DO J=1 TO NUMFILES WHILE(M^=I);
+		IF (SUBSTR(DIRLIST(J),9,3)='INF') THEN M=M+1;
+	END;
+
+	J=J-1;						/* BACK UP ONE */
+	CALL PRINT('^M^JFile:');
+	FNAME=('A:' !! DIRLIST(J));
+	IF SUBSTR(FNAME,10,1)=' ' THEN
+	FNAME=SUBSTR(FNAME,1,INDEX(FNAME,' ')-1) !! '.INF';
+	ELSE FNAME=SUBSTR(FNAME,1,10) !! '.INF';
+	CALL PRINT(FNAME);
+	FEND=FALSE;
+	ON ENDFILE(TC) FEND=TRUE;
+	ON UNDEFINEDFILE(TC) BEGIN;
+				FEND=TRUE;
+				CALL PRINT('^GNot an info file.^M^J');
+			     END;
+
+	IF FEND=FALSE THEN
+	OPEN FILE(TC) STREAM INPUT TITLE(FNAME);	/* BORROW TC VAR */
+
+	DO WHILE (FEND=FALSE);
+		READ FILE(TC) INTO (LINE);
+		CALL PRINT(SUBSTR(LINE,1,LENGTH(LINE)-2));
+	END;
+	CLOSE FILE(TC);
+
+END;
+END READFILES;
+/*****************************************************************************/
+FF_REQ:PROC;
+CALL PRINT
+('^M^JEnter req''d E codes, i.e. letter E + 4 digits only. Finish with END.');
+CALL PRINT('For example:^M^J^J');
+CALL PRINT('E0010');
+CALL PRINT('E0020');
+CALL PRINT('END^M^J^J');
+
+OPEN FILE(TC) STREAM OUTPUT TITLE('FF.INF');
+
+LINE=(' ');
+DO WHILE (SUBSTR(LINE,1,3)^='END');
+	PUT FILE(OUT) EDIT('>')(A);
+	CALL GETLINE;
+	CALL PRINT(' ');
+	I=1;
+	DO WHILE (SUBSTR(ECODES(I),1,3)^='END');
+		IF ECODES(I)=SUBSTR(LINE,1,5) THEN CALL E_SAVE;
+		ELSE
+		I=I+1;
+		PUT LIST(I);				/*TEMPY*/
+	END;
+	PUT SKIP LIST(ECODES(I-1));			/*TEMPY*/
+	IF SUBSTR(ECODES(I-1),1,3)^='END' THEN CALL PRINT('Bad Ecode.^M^J');
+END;
+CALL PRINT('* Saved *^M^J');
+CLOSE FILE(TC);	
+END FF_REQ;
+/*****************************************************************************/
+E_SAVE:PROC;
+PUT FILE(TC) EDIT (LINE) (A);
+CALL PRINT('E_SAVE '!! LINE);				/*TEMPY*/
+END E_SAVE;
+/*****************************************************************************/
+READ_ECODES:PROC;
+PUT SKIP LIST('Loading E code list...');
+OPEN FILE(TC) STREAM INPUT TITLE('ECODES.DAT');
+I=1;
+LINE=(' ');
+
+DO WHILE (SUBSTR(LINE,1,3)^='END');
+	READ FILE(TC) INTO (LINE);
+	ECODES(I)=SUBSTR(LINE,1,5);
+	I=I+1;
+END;
+
+/* TEMPY */
+
+DO J=1 TO I;
+	PUT SKIP LIST (J,ECODES(J));
+END;
+
+CLOSE FILE(TC);
+END READ_ECODES;	
+/*****************************************************************************/
+END MENU;
+
+
+
+
+

@@ -1,0 +1,101 @@
+TIDY:PROC OPTIONS(MAIN);
+DCL
+IO			FILE,
+(KEYNUM,MAXKEY)		FIXED,
+(I,J)			FIXED,
+Q			CHAR(1) VAR,
+LINE			CHAR(80) VAR,
+
+1 RECORD,
+ 2 TO		CHAR(10) VAR,
+ 2 FROM		CHAR(10) VAR,
+ 2 MSG(4)	CHAR(82) VAR,			/* 4 * 80 CHAR MSG */
+ 2 POR		CHAR(1),			/* PRIVATE OR OPEN */
+ 2 DEL		CHAR(1),			/* DELETED OR NOT  */
+ 2 RCD		CHAR(1),			/* RECEIVED OR NOT */
+ 2 DTIME	CHAR(15);
+
+PUT SKIP LIST('G4PHL Packet Mail-Box system. Tidy up routine.^M^J');
+
+OPEN FILE(IO) DIRECT UPDATE ENV(F(384));
+PUT SKIP LIST('Message file is open.^M^J');
+READ FILE(IO) INTO (RECORD) KEY(0);	/* GET NEXT FREE RECORD */
+MAXKEY=BINARY(MSG(1));			/* EXCEED= KEY ERROR */
+PUT EDIT('Messages stored are numbered 1 to',MAXKEY-1,'^M^J')
+(A,F(6),A);
+PUT EDIT('Please use UPPER CASE only.^M^J^J')(A);
+Q='';
+
+KEYNUM=1;
+DO WHILE (Q^='X');
+	IF KEYNUM<MAXKEY THEN
+	DO;				/* MAIN PROGRAM LOOP */
+		CALL FREAD;
+		PUT SKIP LIST
+	('Return for more, e<X>it, <C>hange, <D>elete, <P>revious rec ? ');
+		GET EDIT(Q)(A);
+		IF Q='' THEN KEYNUM=KEYNUM+1;
+		IF Q='P' THEN KEYNUM=KEYNUM-1; 
+		IF Q='C' THEN CALL CHANGE;
+		IF Q='D' THEN CALL DELETE;
+	END;
+	ELSE DO;
+		PUT SKIP LIST('NO RECORD',KEYNUM,'^M^J');
+		KEYNUM=KEYNUM-1;
+	END;
+END;
+CLOSE FILE(IO);
+/*****************************************************************************/
+CHANGE:PROC;
+Q='N';
+CALL LISTMSG;
+DO WHILE (Q^='Y');
+	IF TO='G1IKK' THEN TO='G0FZD';
+	PUT SKIP LIST('Status: ',POR,DEL,RCD);
+	PUT SKIP LIST('New values: P/O D/U R/N  ---> ');
+	GET EDIT(LINE)(A);
+	POR=SUBSTR(LINE,1,1);
+	DEL=SUBSTR(LINE,2,1);
+	RCD=SUBSTR(LINE,3,1);
+	CALL LISTMSG;
+	PUT SKIP LIST('WRITE ? ');
+	GET EDIT (Q)(A);
+END;
+WRITE FILE(IO) FROM (RECORD) KEYFROM (KEYNUM);
+PUT SKIP LIST('Written.^M^J');
+END CHANGE;
+/*****************************************************************************/
+DELETE:PROC;
+POR='O';
+DEL='D';
+RCD='R';
+WRITE FILE(IO) FROM (RECORD) KEYFROM (KEYNUM);
+PUT SKIP LIST('Deleted.^M^J');
+KEYNUM=KEYNUM+1;
+END DELETE;
+/*****************************************************************************/
+FREAD:PROC;
+READ FILE(IO) INTO (RECORD) KEY (KEYNUM);
+CALL LISTMSG;
+END FREAD;
+/*****************************************************************************/
+
+LISTMSG:PROC;
+PUT EDIT('To ',TO)(A,A);
+PUT EDIT(' From ',FROM,'   ')(A,A,A);
+PUT EDIT(DTIME,'^M^J')(A,A);
+DO I=1 TO 4;
+	IF LENGTH(MSG(I)) >1 THEN PUT EDIT(MSG(I),'^M^J')(A,A);
+END;
+IF DEL='D' THEN PUT EDIT(KEYNUM,' Deleted. ')(F(6),A);
+IF DEL='U' THEN PUT EDIT(KEYNUM,' Not deleted. ')(F(6),A);
+IF POR='P' THEN PUT EDIT('Personal. ')(A);
+IF POR='O' THEN PUT EDIT('Open. ')(A);
+IF RCD='N' THEN PUT EDIT('Not Yet ')(A);
+PUT EDIT('Received.^M^J')(A);
+END LISTMSG;
+/*****************************************************************************/
+
+END TIDY;
+
+

@@ -1,0 +1,14 @@
+cp u:disks/disksort-2.ydsk/00/d.sub 0:d.sub
+cp u:disks/disksort-2.ydsk/00/dd.sub 0:dd.sub
+cp u:disks/disksort-2.ydsk/00/cc.com 0:cc.com
+attr 0:cc.com +r
+cp u:disks/disksort-2.ydsk/00/0-readme.1st 0:0-readme.1st
+cp u:disks/disksort-2.ydsk/00/1-readme.1st 0:1-readme.1st
+cp u:disks/disksort-2.ydsk/00/crcklist.crc 0:crcklist.crc
+cp u:disks/disksort-2.ydsk/00/ddd.sub 0:ddd.sub
+cp u:disks/disksort-2.ydsk/00/liesmich.1st 0:liesmich.1st
+cp u:disks/disksort-2.ydsk/00/disksort.mak 0:disksort.mak
+cp u:disks/disksort-2.ydsk/00/d1.sub 0:d1.sub
+cp u:disks/disksort-2.ydsk/00/disk.h 0:disk.h
+cp u:disks/disksort-2.ydsk/00/disk1.c 0:disk1.c
+cp u:disks/disksort-2.ydsk/00/disk1.obj 0:disk1.obj

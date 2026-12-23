@@ -1,0 +1,36 @@
+ ascii:
+     proc options(main);
+     dcl
+        z (1:79) static char (1) varying,
+        x (1:17) static char (1) initial
+           ('0','1','2','3','4','5','6','7','8',
+            '9','A','B','C','D','E','F',' '),
+        (i,j,k,l,m) fixed,
+        (ca,cb,a,b,t,w) float binary(15);
+
+     do i = 1 to 25;
+
+       do j = 1 to 79;
+       ca=0.0458*float(j-40);
+       a=ca;
+       cb=0.08333*float(i-13);
+       b=cb;
+
+         do k = 1 to 16;
+         t=(a*a)-(b*b)+ca;
+         b=(a*b*2.0)+cb;
+         a=t;
+           if (((a*a)+(b*b))>4.0) then
+             do;
+               z(j)=x(k);
+               goto last;
+             end;
+         end;
+ 
+       z(j)=x(17);
+ last: end;
+     put edit((z(l) do l = 1 to 79)) (skip,79a(1));
+     end;
+
+ end ascii;
+

@@ -1,0 +1,15 @@
+mera
+slr180 bzpm0/m
+mera
+link bzpm0[b,nr]
+mera
+slr180 rzpm/m
+mera
+link rzpm[b,nr]
+era bzpm0.rel
+era rzpm.rel
+;
+; compare
+;
+cmp bzpm0.spr bnkbdos3.spr
+cmp rzpm.spr resbdos3.spr
