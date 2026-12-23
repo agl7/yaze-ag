@@ -1,0 +1,22 @@
+
+--> FILE:  CRC     .COM		CRC = 4A 4D
+--> FILE:  INSTM2  .COM		CRC = 9A 22
+--> FILE:  M2      .COM		CRC = C2 66
+--> FILE:  ERRMSGS .OVR		CRC = 9D 2E
+--> FILE:  M2      .OVR		CRC = 5E B2
+--> FILE:  COMPILE .MCD		CRC = 75 8D
+--> FILE:  GENZ80  .MCD		CRC = 28 B4
+--> FILE:  HELLO   .MOD		CRC = 63 B4
+--> FILE:  INSTM2  .DTA		CRC = 9F 64
+--> FILE:  INSTM2  .MSG		CRC = 01 AD
+--> FILE:  LIBRARY .MCD		CRC = 56 DB
+--> FILE:  LINK    .MCD		CRC = 04 A8
+--> FILE:  PRIME   .MCD		CRC = 9A 81
+--> FILE:  PRIME   .MOD		CRC = 60 94
+--> FILE:  PROFILE .MCD		CRC = 64 5A
+--> FILE:  READ    .ME 		CRC = 70 C8
+--> FILE:  REL     .MCD		CRC = EE 12
+--> FILE:  SHELL   .MCD		CRC = CF AF
+--> FILE:  STRTEXTS.MOD		CRC = A1 48
+--> FILE:  SYSLIB  .LIB		CRC = B2 D7
+--> FILE:  CRC32   .CRC		CRC = CF D0
