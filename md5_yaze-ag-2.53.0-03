@@ -54,7 +54,7 @@ cfb519d0582139469e0627bbefe1e24a *install_doc.sh
 be2b3a6493a06f619c2bd58e2735bda0 *doc_cpmhelp_html.txt
 a80ad4ae02693173b5ce3b6507ca599b *install_doc_html.sh
 75a7d33ddbbe079c56faae9d85ffd63b *yaze.in
-85eb4ff9c17ddbad687a3bd593c2be53 *doc_ydskfiles.txt
+c235d69c0eeb890c7e27546a5c5aa618 *doc_ydskfiles.txt
 b2bac3cef0bafd1efc3c4aa0fde60355 *doc_ydskfiles_windows.txt
 46b3d3abb1c88a8c92bae5eace8ef362 *install_disks.sh
 52683899e357ce6948c56e9ad3f8e242 *yaze-cpm3.boot
@@ -71,7 +71,6 @@ e69f59c097e2fbd33851909ee58ed7c3 *md5_yaze-ag-2.51.4-12
 0228c7e9edf7a36d449e8e45c338201e *md5_yaze-ag-2.52.0-19
 4350366ca871f1888cd86df13c03918f *md5_yaze-ag-2.52.0-20
 832baa4368f9f2dd1cc164ad53366028 *md5_yaze-ag-2.52.0-21
-d222754d71467b5b111dfa4e59fd30d1 *md5_yaze-ag-2.53.0-03-OK
 faf2d6372864f480b29face442c28bc5 *YAZE-AG-2.51.1-x86_32bit-generic-SFX.txt
 5320e867ee14978b992973f5f7e3320f *YAZE-AG-2.51.1-x86_64bit-generic-SFX.txt
 8e2c37e70a4588088031ab9f443390af *YAZE-AG-2.51.2-x86_32bit-generic-SFX.txt
@@ -124,16 +123,18 @@ a4fbb459b69d54794d494a16b5a0feaf *mmu-utils.ydsk
 477cc3fcd9927dd4e0a5e4e66ae74f1e *philslib.ydsk
 585878ec810d8c5935101d638a0ce11f *pli14-initdir.ydsk
 1b3e53b9d40e013bca4af9aed9d4a4f0 *pli14.ydsk
-477c1b4e1f2c947f20edf973be28b3f8 *spl.ydsk
+edbc4c3dceb1e3f0b7b276afb3c2408f *spl.ydsk
 99bb5a6b23ebe6b566a6e49944c6f49d *testdskkk.ydsk
 7d3e7e1040905f743ebf3a5936bf0ecd *testdsk.ydsk
 d487d50180afc3ee86c01b812287d043 *test-utils-1.10.ydsk
 eec75c6fd68ed18c6efe4e163f8a4084 *test.ydsk
+d76be7e567a229c1128eed36981cf823 *turbom2-v210.ydsk
+c4f9e7c9fd30ef677b4085ce28edc8fb *turbom2.ydsk
 a661eaa2a6588dccd16b68b302af68c5 *turbo-modula-2.ydsk
 c9cb3f64589d2dfb684dabef9e375ef9 *turbo-pascal.ydsk
 5249aecbd508b06372ef767536a29cf2 *unixlike.ydsk
 8e9ce284f7415651070aa01b6bb4b41c *USER_windows.ydsk
-39d16a20709e395acfe2804aebcf2f2e *USER.ydsk
+3e9d34eb6cd7da8542e65ada515bade8 *USER.ydsk
 04035dbe3d9b638310d161fa26f371c7 *xxxx.ydsk
 08ecfb5fff01a678240f41dd352956fe *zinc.ydsk
 0b965d23bf07f576f878a1954ee64881 *zsm4-source.ydsk
