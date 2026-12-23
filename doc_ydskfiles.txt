@@ -18,6 +18,8 @@ testdskkk.ydsk
 testdsk.ydsk
 test-utils-1.10.ydsk
 test.ydsk
+turbom2-v210.ydsk
+turbom2.ydsk
 turbo-modula-2.ydsk
 turbo-pascal.ydsk
 unixlike.ydsk
