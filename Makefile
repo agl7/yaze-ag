@@ -229,7 +229,7 @@ genydsks:	doc_ydskfiles.txt
 		do \
 		    case $$f in \
 			test.ydsk|pli14-agl.ydsk) \
-				printf "create -b 16K -d 2047 $$f 64M" | ./cdm; \
+				printf "create -b 16K -d 2047 -i 4096 $$f 64M" | ./cdm; \
 				;; \
 			*) \
 				printf "create $$f 4M" | ./cdm; \

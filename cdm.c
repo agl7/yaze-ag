@@ -1002,7 +1002,7 @@ docreate(char *tok)
     long s, size = 1024*1024;
     char header[128];
     BYTE sector[128];
-    long al01, dsm, spt = -1, bsize = -1, drm = -1, offs = -1;
+    long al01, dsm, spt = -1, bsize = -1, drm = -1, offs = -1, ssize = -1;
     long psh = 0;	/* by ag for CP/M 3.1 */
     long phm = 0;	/* default 128 byte sectors */
     int dblocks;
@@ -1021,6 +1021,9 @@ docreate(char *tok)
 		break;
 	    case 's':
 		spt = getval(tok);
+		break;
+	    case 'i':
+		ssize = getval(tok);
 		break;
 	    default:
 		fprintf(stderr, "unrecognized option: %s\n", tok);
@@ -1072,19 +1075,20 @@ docreate(char *tok)
 	    spt = 26;
 	if (offs == -1)
 	    offs = 0;
+	if (ssize == -1)
+	    ssize = 1024;
     }
     else {
 	if (bsize == -1)
 	    bsize = 2048;
 	if (drm == -1)
 	    drm = 1023;
-	if (spt == -1) {
+	if (spt == -1)
 	    spt = 128;	/* version 1 uses 128 sectors per track */
-	    psh = 4;
-	    phm = 15;	/* sector size also 2048 */
-	}
 	if (offs == -1)
 	    offs = 0;
+	if (ssize == -1)
+	    ssize = 2048; /* sector size also 2048 */
     }
     dsm = (size - offs*spt*128)/bsize - 1;
     checkval(spt <= 0xffff, spt, "sectors per track");
@@ -1094,6 +1098,41 @@ docreate(char *tok)
 	     bsize <= 16384, bsize, "block size");
     dblocks = ((drm+1)*32+bsize-1)/bsize;
     checkval(dblocks<=16 && dblocks < dsm, drm, "max directory entry");
+
+    if (ssize > 4096) {
+        fprintf(stderr,"sektor size may be less or equal 4096 bytes\n");
+        return 0;
+    }
+    else if (ssize > bsize) {
+        fprintf(stderr,"sektor size may not be greater than block sized\n");
+        return 0;
+    }
+    else
+    switch (ssize) {
+        case 128 :
+            psh = 0; phm = 0;
+            break;
+        case 256 :
+            psh = 1; phm = 1;
+            break;
+        case 512 :
+            psh = 2; phm = 3;
+            break;
+        case 1024 :
+            psh = 3; phm = 7;
+            break;
+        case 2048 :
+            psh = 4; phm = 15;
+            break;
+        case 4096 :
+            psh = 5; phm = 31;
+            break;
+        default:
+            fprintf(stderr,"wrong sector size!\n");
+            fprintf(stderr,"use 128, 256, 512, 1024, 2048 or 4096\n");
+            return 0;
+        }
+
     memclr(header, sizeof header);
     sprintf(header, "<CPM_Disk>");
     header[16] = 1;	/* version identifier by agl */
