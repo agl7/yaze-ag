@@ -245,10 +245,10 @@ tar:		$(DISTRIB) md5
 		(P=`pwd`; D=`basename $$P`; cd ..; \
 			for f in $(DISTRIB) `cat $$D/md5.list` `cat $$D/yaze-ag.list` `cat  $$D/ydsk.list`; \
 				do echo $$D/$$f; done \
-			| tar -T - -cf - | gzip -9 >$$D/$$D.tar.gz)
-		#rm -f md5.list
-		#rm -f yaze-ag.list
-		#rm -f ydsk.list
+			| tar -T - -cf - | xz -9 >$$D/$$D.tar.xz)
+		rm -f md5.list
+		rm -f yaze-ag.list
+		rm -f ydsk.list
 
 # zum erzeugen der Windows Binaries für Inno-Setup
 winbinaries:;	./gen_windows.sh
