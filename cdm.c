@@ -2066,7 +2066,8 @@ COMMAND commands[] = {
       "       -b <block size>        default 1024 if size < 256K, else 2048\n"
       "       -d <# dir entries - 1> default 1023\n"
       "       -o <track offset>      default 0\n"
-      "       -s <sectors per track> default 128" },
+      "       -s <sectors per track> default 128\n"
+      "       -i <sector size>       default 1024 if size < 256K, else 2048" },
 { "!",      doshell,  "Execute a unix command",
       "!          escape to a unix shell\n"
       "!cmd       execute unix cmd" },
