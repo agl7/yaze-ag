@@ -104,5 +104,4 @@ cp u:disks/spl.ydsk/00/xformat.spl 0:xformat.spl
 cp u:disks/spl.ydsk/00/bdosa.mac 0:bdosa.mac
 cp u:disks/spl.ydsk/00/bdoshl.mac 0:bdoshl.mac
 cp u:disks/spl.ydsk/00/mcrc.sub 0:mcrc.sub
-cp u:disks/spl.ydsk/00/s.com 0:s.com
 cp u:disks/spl.ydsk/00/printhex.spl 0:printhex.spl

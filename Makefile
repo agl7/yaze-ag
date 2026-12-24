@@ -147,7 +147,14 @@ DISTRIB       =	Makefile \
 		copyydsk.sh \
 		disksort # $(TEST)
 
-all:		yaze_bin cdm keytest crc32
+.PHONY: all build genydsks
+
+all: build
+	@if [ -z "$$(find . -maxdepth 1 -name '*.ydsk' -type f -print -quit)" ]; then \
+		$(MAKE) genydsks; \
+	fi
+
+build: yaze_bin cdm keytest crc32
 
 yaze.sh:        yaze.in
 		sed "s,@LIBDIR@,"$(LIBDIR)"," < $< > $@
