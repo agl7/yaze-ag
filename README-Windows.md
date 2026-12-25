@@ -1,9 +1,10 @@
 # YAZE-AG as a native Windows program
 
-This describes how to build yaze-ag on Windows with Visual Studio. Cygwin is
-not needed, neither to build it nor to run it.
+This describes how to build yaze-ag for Windows with Visual Studio or with
+[MinGW-w64](#building-with-mingw-w64). Cygwin is not needed, neither to build it
+nor to run it.
 
-## Requirements
+## Requirements for Visual Studio
 
 - Windows 10 or later, 64-bit
 - Visual Studio with the workload **Desktop development with C++**. The free
@@ -14,7 +15,7 @@ not needed, neither to build it nor to run it.
 The port was developed with Visual Studio Community 2026 on Windows 11 (x64).
 32-bit and ARM64 builds have not been tested.
 
-## Building
+## Building with Visual Studio
 
 1. Open **x64 Native Tools Command Prompt for VS** from the Start menu.
 2. Change to the source directory and run `nmake`:
@@ -72,6 +73,42 @@ Use them like this: `nmake /f Makefile.win clean`
 
 There is no `install` target. Run yaze-ag from the source directory.
 
+## Building with MinGW-w64
+
+`Makefile.mingw` builds the same programs with GCC. It needs GNU make and a Unix
+shell, so use it on Linux or in an MSYS2 shell on Windows. The programs are
+linked statically and need no MinGW DLLs.
+
+On Linux, install the cross compiler (Arch: `mingw-w64-gcc`, Debian and Ubuntu:
+`gcc-mingw-w64`), then:
+
+```sh
+make -f Makefile.mingw
+```
+
+On Windows, install `make` and `mingw-w64-x86_64-gcc` with `pacman` in MSYS2,
+open the **MSYS2 MINGW64** shell and run the same command.
+
+For 32-bit programs add `HOST=i686-w64-mingw32`. Run `clean` first if you built
+the 64-bit programs before.
+
+| Target      | What it does                                                     |
+|-------------|------------------------------------------------------------------|
+| `build`     | default: the programs                                            |
+| `genydsks`  | recreates all disk images, messages go to `genydsks.log`         |
+| `clean`     | deletes the programs and object files, keeps the disk images     |
+| `distclean` | like `clean`, but deletes the disk images too                    |
+
+Unlike `Makefile.win`, the default target does not create the disk images.
+Run `make -f Makefile.mingw genydsks` for that. On Linux this needs Wine:
+`make -f Makefile.mingw genydsks RUN=wine`. The images do not depend on the
+system, so those of a Linux build can be used as well. The warning above about
+`genydsks` and `distclean` applies here too.
+
+`yaze_bin.exe` has been tested on Windows 11, both 64-bit and 32-bit. The other
+MinGW programs have been tested under Wine only (64-bit); their 32-bit versions
+have been built but not run.
+
 ## Running
 
 Use Windows Terminal, cmd or PowerShell. Building tools are not needed for this.
@@ -111,6 +148,6 @@ Names of files and directories must not contain spaces. You can write paths with
 ## How the port works
 
 The emulator sources are nearly the same as on Unix. The POSIX functions that
-Visual C++ does not have (`termios`, `select`, `mmap`, `dirent`, `glob`, `getopt`
+Windows compilers do not have (`termios`, `select`, `mmap`, `dirent`, `glob`, `getopt`
 and others) are in `win32/compat.c`. The other headers in `win32` only include
 `compat.h`. The Unix makefiles do not use this directory.

@@ -1,5 +1,6 @@
 /* compat.c - the POSIX functions yaze-ag needs, for native Windows builds
-   with Visual C++ (no Cygwin).  See Makefile.win and compat.h.
+   with Visual C++ or MinGW-w64 (no Cygwin).  See Makefile.win, Makefile.mingw
+   and compat.h.
 
    This file is part of yaze-ag - yet another Z80 emulator by ag.
    It is distributed under the terms of the GNU General Public License,
@@ -113,10 +114,18 @@ compat_init(void)
     atexit(con_restore);
 }
 
+#ifdef __GNUC__
+static void __attribute__((constructor))
+yaze_compat_init(void)
+{
+    compat_init();
+}
+#else
 #pragma section(".CRT$XCU", read)
 __declspec(allocate(".CRT$XCU")) void (__cdecl *yaze_compat_init)(void) =
     compat_init;
 #pragma comment(linker, "/include:yaze_compat_init")
+#endif
 
 static int
 get_size(struct winsize *ws)
