@@ -105,8 +105,9 @@ Run `make -f Makefile.mingw genydsks` for that. On Linux this needs Wine:
 system, so those of a Linux build can be used as well. The warning above about
 `genydsks` and `distclean` applies here too.
 
-The MinGW build has been tested under Wine only, not yet on Windows. The 32-bit
-programs have been built but not run.
+`yaze_bin.exe` has been tested on Windows 11, both 64-bit and 32-bit. The other
+MinGW programs have been tested under Wine only (64-bit); their 32-bit versions
+have been built but not run.
 
 ## Running
 

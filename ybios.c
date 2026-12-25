@@ -730,7 +730,10 @@ readsec(void)
         /* offset = (track*GetWORD(curdisk->dph+16) + sector)*128; */
         offset = (track * GetWORD(curdisk->dpb) + sector) * 128;
 
-    if ( (offset + curdisk->doffs) > curdisk->isize ) {
+    /* Only a disk image has isize and doffs. For a unix directory isize shares
+       its memory (union m) with nfds (32 bit) or fds (64 bit). */
+    if ( !(curdisk->flags & MNT_UNIXDIR) &&
+	 (offset + curdisk->doffs) > curdisk->isize ) {
 	fprintf(stderr,"\r\nyaze read error: illegal disk access @ offset %lu"
 			" curdisk->maxoffset %lu\r\n",
 			(size_t) offset,
