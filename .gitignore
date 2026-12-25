@@ -11,3 +11,11 @@ keytest
 crc32
 yaze
 yaze.sh
+
+# native Windows build (Makefile.win)
+*.obj
+yaze_bin.exe
+cdm.exe
+keytest.exe
+crc32.exe
+genydsks.log

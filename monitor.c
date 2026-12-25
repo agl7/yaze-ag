@@ -1620,6 +1620,8 @@ doyazedocu(char *cmd)
 {
 #ifdef __CYGWIN__
 	char *str = "!'./cygstart.exe' file://./doc_html/index.html &";
+#elif defined(_WIN32)
+	char *str = "!start \"\" doc_html\\index.html";
 #else
 	char *str = "!xdg-open doc_html/index.html &";
 #endif
@@ -1857,10 +1859,10 @@ docmd(char *cmd)
         return 0;
     if (*cmd == '#')
         return 0;
-    while (*cmd == ' ' || *cmd == '\t' || *cmd == '\n')
+    while (*cmd == ' ' || *cmd == '\t' || *cmd == '\n' || *cmd == '\r')
         cmd++;
     for (tok = cmd + strlen(cmd) - 1; tok >= cmd; tok--)
-        if (*tok == ' ' || *tok == '\t' || *tok == '\n')
+        if (*tok == ' ' || *tok == '\t' || *tok == '\n' || *tok == '\r')
             *tok = 0;
         else
             break;

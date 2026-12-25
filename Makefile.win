@@ -1,0 +1,107 @@
+# Makefile.win - native Windows build of yaze-ag with Visual Studio (no Cygwin)
+#
+# Open the "x64 Native Tools Command Prompt for VS" (or the "Developer
+# PowerShell for VS"), change to this directory and run
+#
+#	nmake /f Makefile.win
+#
+# Targets:
+#	all		(default) the programs, and the disks if there are none yet
+#	build		only yaze_bin.exe, cdm.exe, keytest.exe and crc32.exe
+#	genydsks	(re)create all *.ydsk files from the directory disks
+#			(ATTENTION: overwrites existing ones!)
+#	clean		remove the programs and object files
+#	distclean	clean, and remove the *.ydsk files too
+#
+# The POSIX functions which Windows does not have are in the directory win32.
+# See Makefile for a description of the -D options.
+
+BUILD		= (native Windows build)
+
+CC		= cl
+OPTIMIZE	= /O2
+# for debugging:
+#OPTIMIZE	= /Od /Zi
+
+OPTIONS		= /DBIOS /DMMU /DBOOTSYS /DMULTIO /DWITH_CRC32
+
+# /MT: the programs run without the Visual C++ redistributable
+# /utf-8: some of the sources contain umlauts
+# The disabled warnings are about implicit conversions between integer types,
+# unused variables and size_t values printed with %lu.
+CFLAGS		= /nologo /MT /W3 /utf-8 $(OPTIMIZE) $(OPTIONS) \
+		  /wd4018 /wd4101 /wd4146 /wd4244 /wd4267 /wd4305 /wd4309 /wd4477 /wd5287 \
+		  /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS \
+		  /DLIBDIR=\"./\" "/DBUILD=\" $(BUILD)\"" \
+		  /Iwin32 /FIcompat.h
+
+COMPAT		= win32\compat.h win32\compat.c
+
+YAZE_OBJS	= yaze.obj mem_mmu.obj simz80.obj simz80_wts.obj ytimer.obj \
+		  ybios.obj monitor.obj keytran.obj conin.obj crc32.obj \
+		  compat.obj
+KT_OBJS		= keytest.obj conin.obj keytran.obj nulrq.obj compat.obj
+CDM_OBJS	= cdm.obj crc32.obj compat.obj
+CRC_OBJS	= crc32_app.obj compat.obj
+
+all: build
+	@if not exist *.ydsk $(MAKE) /nologo /f Makefile.win genydsks
+
+build: yaze_bin.exe cdm.exe keytest.exe crc32.exe
+
+yaze_bin.exe: $(YAZE_OBJS)
+	$(CC) $(CFLAGS) /Fe$@ $(YAZE_OBJS)
+
+cdm.exe: $(CDM_OBJS)
+	$(CC) $(CFLAGS) /Fe$@ $(CDM_OBJS)
+
+keytest.exe: $(KT_OBJS)
+	$(CC) $(CFLAGS) /Fe$@ $(KT_OBJS)
+
+crc32.exe: $(CRC_OBJS)
+	$(CC) $(CFLAGS) /Fe$@ $(CRC_OBJS)
+
+crc32_app.obj: crc32.c crc32.h ytypes.h $(COMPAT)
+	$(CC) $(CFLAGS) /D_AS_STANDALONE_APP /c /Fo$@ crc32.c
+
+compat.obj: $(COMPAT)
+	$(CC) $(CFLAGS) /c /Fo$@ win32\compat.c
+
+.c.obj:
+	$(CC) $(CFLAGS) /c $<
+
+# The messages of cdm (several lines for every file) go to genydsks.log.
+genydsks: cdm.exe
+	@if exist genydsks.log del genydsks.log
+	@for /f %f in (doc_ydskfiles.txt) do @( \
+	    echo %f& \
+	    (if "%f"=="test.ydsk" ( \
+		echo create -b 16K -d 2047 -i 4096 %f 64M \
+	    ) else ( \
+		echo create %f 4M \
+	    )) | .\cdm >>genydsks.log 2>&1 & \
+	    .\cdm %f <disks\%~nf\copyback.cdm >>genydsks.log 2>&1 )
+
+clean:
+	-@del /q $(YAZE_OBJS) $(KT_OBJS) cdm.obj crc32_app.obj 2>nul
+	-@del /q yaze_bin.exe cdm.exe keytest.exe crc32.exe 2>nul
+	-@del /q *.pdb *.ilk genydsks.log 2>nul
+
+distclean: clean
+	-@del /q *.ydsk 2>nul
+
+yaze.obj:	yaze.c simz80.h yaze.h mem_mmu.h ytypes.h crc32.h $(COMPAT)
+ybios.obj:	ybios.c simz80.h yaze.h ybios.h mem_mmu.h ytypes.h ktt.h chan.h \
+		crc32.h $(COMPAT)
+mem_mmu.obj:	mem_mmu.c mem_mmu.h simz80.h ytypes.h $(COMPAT)
+simz80.obj:	simz80.c simz80.h mem_mmu.h ytypes.h $(COMPAT)
+simz80_wts.obj:	simz80_wts.c simz80.h mem_mmu.h ytypes.h $(COMPAT)
+ytimer.obj:	ytimer.c ytypes.h $(COMPAT)
+monitor.obj:	monitor.c simz80.h yaze.h ybios.h chan.h mem_mmu.h ytypes.h \
+		monitor.h $(COMPAT)
+crc32.obj:	crc32.c crc32.h ytypes.h $(COMPAT)
+keytran.obj:	keytran.c ktt.h ytypes.h $(COMPAT)
+conin.obj:	conin.c ytypes.h ktt.h chan.h $(COMPAT)
+cdm.obj:	cdm.c crc32.h ytypes.h $(COMPAT)
+keytest.obj:	keytest.c ytypes.h ktt.h chan.h $(COMPAT)
+nulrq.obj:	nulrq.c $(COMPAT)

@@ -2333,10 +2333,10 @@ docmd(char *cmd)
 
     if (cmd == NULL)
 	return 0;
-    while (*cmd == ' ' || *cmd == '\t' || *cmd == '\n')
+    while (*cmd == ' ' || *cmd == '\t' || *cmd == '\n' || *cmd == '\r')
 	cmd++;
     for (tok = cmd + strlen(cmd) - 1; tok >= cmd; tok--)
-	if (*tok == ' ' || *tok == '\t' || *tok == '\n')
+	if (*tok == ' ' || *tok == '\t' || *tok == '\n' || *tok == '\r')
 	    *tok = 0;
 	else
 	    break;
