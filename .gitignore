@@ -12,8 +12,9 @@ crc32
 yaze
 yaze.sh
 
-# native Windows build (Makefile.win)
+# native Windows build (Makefile.win, Makefile.mingw)
 *.obj
+obj-*/
 yaze_bin.exe
 cdm.exe
 keytest.exe

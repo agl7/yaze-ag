@@ -13,6 +13,8 @@
 #	clean		remove the programs and object files
 #	distclean	clean, and remove the *.ydsk files too
 #
+# To build with GCC (MinGW-w64) instead, see Makefile.mingw.
+#
 # The POSIX functions which Windows does not have are in the directory win32.
 # See Makefile for a description of the -D options.
 

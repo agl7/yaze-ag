@@ -1,0 +1,97 @@
+# Makefile.mingw - native Windows build of yaze-ag with MinGW-w64 (no Cygwin)
+#
+# Needs GNU make and a unix shell: cross compile on Linux, or use an MSYS2
+# shell on Windows.
+#
+#	make -f Makefile.mingw				64-bit programs
+#	make -f Makefile.mingw HOST=i686-w64-mingw32	32-bit programs
+#
+# Targets:
+#	build		(default) yaze_bin.exe, cdm.exe, keytest.exe, crc32.exe
+#	genydsks	(re)create all *.ydsk files from the directory disks
+#			(ATTENTION: overwrites existing ones!)
+#			On Linux this needs wine: add RUN=wine
+#	clean		remove the programs and object files
+#	distclean	clean, and remove the *.ydsk files too
+#
+# The POSIX functions which Windows does not have are in the directory win32.
+# See Makefile for a description of the -D options.
+
+HOST		= x86_64-w64-mingw32
+CC		= $(HOST)-gcc
+RUN		=
+
+BUILD		= (native Windows build, MinGW)
+
+OPTIMIZE	= -O2
+# for debugging:
+#OPTIMIZE	= -O0 -g
+
+OPTIONS		= -DBIOS -DMMU -DBOOTSYS -DMULTIO -DWITH_CRC32
+
+CFLAGS		= $(OPTIMIZE) -Wall -Wno-format $(OPTIONS) \
+		  -DLIBDIR='"./"' -DBUILD='" $(BUILD)"' \
+		  -Iwin32 -include compat.h
+
+# -static: the programs run without the MinGW DLLs
+LDFLAGS		= -static
+
+# not in the source directory, where the unix build puts its *.o files
+O		= obj-$(HOST)
+
+PROGS		= yaze_bin.exe cdm.exe keytest.exe crc32.exe
+
+YAZE_OBJS	= $(addprefix $(O)/, yaze.o mem_mmu.o simz80.o simz80_wts.o \
+		  ytimer.o ybios.o monitor.o keytran.o conin.o crc32.o compat.o)
+KT_OBJS		= $(addprefix $(O)/, keytest.o conin.o keytran.o nulrq.o compat.o)
+CDM_OBJS	= $(addprefix $(O)/, cdm.o crc32.o compat.o)
+CRC_OBJS	= $(addprefix $(O)/, crc32_app.o compat.o)
+
+.PHONY: all build genydsks clean distclean
+
+all: build
+
+build: $(PROGS)
+
+yaze_bin.exe:	$(YAZE_OBJS)
+cdm.exe:	$(CDM_OBJS)
+keytest.exe:	$(KT_OBJS)
+crc32.exe:	$(CRC_OBJS)
+
+$(PROGS):
+	$(CC) $(LDFLAGS) -o $@ $^
+
+$(O)/%.o: %.c | $(O)
+	$(CC) $(CFLAGS) -MMD -c -o $@ $<
+
+$(O)/compat.o: win32/compat.c | $(O)
+	$(CC) $(CFLAGS) -MMD -c -o $@ $<
+
+$(O)/crc32_app.o: crc32.c | $(O)
+	$(CC) $(CFLAGS) -D_AS_STANDALONE_APP -MMD -c -o $@ $<
+
+$(O):
+	mkdir -p $@
+
+# The messages of cdm (several lines for every file) go to genydsks.log.
+genydsks: cdm.exe
+	@rm -f genydsks.log
+	@for f in `cat doc_ydskfiles.txt`; do \
+	    echo $$f; \
+	    case $$f in \
+	    test.ydsk|pli14-agl.ydsk) c="create -b 16K -d 2047 -i 4096 $$f 64M";; \
+	    *) c="create $$f 4M";; \
+	    esac; \
+	    echo "$$c" | $(RUN) ./cdm.exe >>genydsks.log 2>&1; \
+	    $(RUN) ./cdm.exe $$f <disks/`basename $$f .ydsk`/copyback.cdm \
+		>>genydsks.log 2>&1; \
+	done
+
+clean:
+	rm -rf obj-*-mingw32
+	rm -f $(PROGS) genydsks.log
+
+distclean: clean
+	rm -f *.ydsk
+
+-include $(wildcard $(O)/*.d)

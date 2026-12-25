@@ -1,11 +1,12 @@
 /* compat.h - the POSIX functions yaze-ag needs, for native Windows builds
-   with Visual C++ (no Cygwin).  See Makefile.win and compat.c.
+   with Visual C++ or MinGW-w64 (no Cygwin).  See Makefile.win, Makefile.mingw
+   and compat.c.
 
    This file is part of yaze-ag - yet another Z80 emulator by ag.
    It is distributed under the terms of the GNU General Public License,
    version 2 or later; see the file COPYING.
 
-   Makefile.win force-includes this header into every source file (/FI), and
+   The makefiles force-include this header into every source file, and
    the other headers in this directory (unistd.h, termios.h, ...) only include
    this one.  It must not include <windows.h>, whose names (BYTE, WORD, Insert,
    ...) collide with those of the emulator. */
@@ -62,6 +63,8 @@ char *yaze_getenv(const char *name);
 #define getenv(name)	yaze_getenv(name)
 
 /* the only user is the pager of cdm, which wants text mode */
+#undef popen
+#undef pclose
 #define popen(cmd,mode)	_popen(cmd, *(mode) == 'w' ? "wt" : "rt")
 #define pclose(f)	_pclose(f)
 
@@ -86,6 +89,11 @@ char *basename(char *path);
 #define S_ISDIR(m)	(((m) & S_IFMT) == S_IFDIR)
 #define S_ISREG(m)	(((m) & S_IFMT) == S_IFREG)
 #endif
+/* MinGW has some of these */
+#undef S_IRWXU
+#undef S_IRWXG
+#undef S_IROTH
+#undef S_IXOTH
 #define S_IRWXU		0700
 #define S_IRWXG		0070
 #define S_IROTH		0004
@@ -118,6 +126,11 @@ int ioctl(int fd, int request, struct winsize *ws);
 
 /* ---- <sys/time.h>, <sys/times.h>, <time.h> ---- */
 
+#ifdef __MINGW32__
+/* MinGW has the types, and functions which must not clash with ours */
+#define gettimeofday	yaze_gettimeofday
+#define nanosleep	yaze_nanosleep
+#else
 struct timeval {
     long tv_sec;
     long tv_usec;
@@ -126,6 +139,7 @@ struct timezone {
     int tz_minuteswest;
     int tz_dsttime;
 };
+#endif
 int gettimeofday(struct timeval *tv, struct timezone *tz);
 int nanosleep(const struct timespec *req, struct timespec *rem);
 
