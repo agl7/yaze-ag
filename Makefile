@@ -12,10 +12,10 @@ PREFIX		= /usr/local
 #PREFIX		= $$HOME
 
 #where you want the binaries and manual page
-BINDIR		= $(PREFIX)/bin
-MANDIR		= $(PREFIX)/share/man/man1
-LIBDIR		= $(PREFIX)/lib/yaze
-SHARDIR		= $(PREFIX)/share/yaze
+BINDIR		= $(DESTDIR)$(PREFIX)/bin
+MANDIR		= $(DESTDIR)$(PREFIX)/share/man/man1
+LIBDIR		= $(DESTDIR)$(PREFIX)/lib/yaze
+SHARDIR		= $(DESTDIR)$(PREFIX)/share/yaze
 DSKDIR		= $(LIBDIR)/disks
 DOCDIR		= $(LIBDIR)/doc
 DOCHTMLDIR	= $(LIBDIR)/doc_html
@@ -181,35 +181,49 @@ cdm:		cdm.o crc32.o
 		$(CC) $(CFLAGS) cdm.o crc32.o $(LIBS) -o $@
 
 install:	all
-		mkdir -p $(DESTDIR)$(BINDIR)
-		rm -rf $(DESTDIR)$(LIBDIR)
-		mkdir -p $(DESTDIR)$(LIBDIR)
-		mkdir -p $(DESTDIR)$(MANDIR)
-		$(INSTALL) -s -c -m 755 yaze_bin $(DESTDIR)$(BINDIR)
-		$(INSTALL) -s -c -m 755 cdm $(DESTDIR)$(BINDIR)
-		# $(INSTALL) -c -m 755 yaze $(DESTDIR)$(BINDIR)
-		cp yaze.sh $(DESTDIR)$(BINDIR)/yaze
-		cp yazedocu $(DESTDIR)$(BINDIR)
-		chmod 755 $(DESTDIR)$(BINDIR)/yaze
-		chmod 755 $(DESTDIR)$(BINDIR)/yazedocu
-		ln -f -s $(DESTDIR)$(BINDIR)/yaze $(DESTDIR)$(BINDIR)/cpm
-		ln -f -s $(DESTDIR)$(BINDIR)/yaze $(DESTDIR)$(BINDIR)/z80
-		$(INSTALL) -c -m 644 yaze-cpm3.boot $(DESTDIR)$(LIBDIR)
-		$(INSTALL) -c -m 644 yaze.boot $(DESTDIR)$(LIBDIR)
-		$(INSTALL) -c -m 644 m2.ktt $(DESTDIR)$(LIBDIR)
-		$(INSTALL) -c -m 644 sample.ktt $(DESTDIR)$(LIBDIR)
-		$(INSTALL) -c -m 644 yaze.ktt $(DESTDIR)$(LIBDIR)
-		$(INSTALL) -c -m 644 yaze.1 $(DESTDIR)$(MANDIR)
-		$(INSTALL) -c -m 644 cdm.1 $(DESTDIR)$(MANDIR)
-		$(INSTALL) -c -m 644 cpm.1 $(DESTDIR)$(MANDIR)
-		$(INSTALL) -c -m 644 z80.1 $(DESTDIR)$(MANDIR)
-		/bin/sh install_disks.sh $(DESTDIR)$(DSKDIR)
-		/bin/sh install_doc.sh $(DESTDIR)$(DOCDIR)
-		/bin/sh install_doc_html.sh $(DESTDIR)$(DOCHTMLDIR)
+		mkdir -p $(BINDIR)
+		rm -rf $(LIBDIR)
+		mkdir -p $(LIBDIR)
+		mkdir -p $(MANDIR)
+		$(INSTALL) -s -c -m 755 yaze_bin $(BINDIR)
+		$(INSTALL) -s -c -m 755 cdm $(BINDIR)
+		# $(INSTALL) -c -m 755 yaze $(BINDIR)
+		cp yaze.sh $(BINDIR)/yaze
+		cp yazedocu $(BINDIR)
+		chmod 755 $(BINDIR)/yaze
+		chmod 755 $(BINDIR)/yazedocu
+		ln -f -s $(BINDIR)/yaze $(BINDIR)/cpm
+		ln -f -s $(BINDIR)/yaze $(BINDIR)/z80
+		$(INSTALL) -c -m 644 yaze-cpm3.boot $(LIBDIR)
+		$(INSTALL) -c -m 644 yaze.boot $(LIBDIR)
+		$(INSTALL) -c -m 644 m2.ktt $(LIBDIR)
+		$(INSTALL) -c -m 644 sample.ktt $(LIBDIR)
+		$(INSTALL) -c -m 644 yaze.ktt $(LIBDIR)
+		$(INSTALL) -c -m 644 yaze.1 $(MANDIR)
+		$(INSTALL) -c -m 644 cdm.1 $(MANDIR)
+		$(INSTALL) -c -m 644 cpm.1 $(MANDIR)
+		$(INSTALL) -c -m 644 z80.1 $(MANDIR)
+		/bin/sh install_disks.sh $(DSKDIR)
+		/bin/sh install_doc.sh $(DOCDIR)
+		/bin/sh install_doc_html.sh $(DOCHTMLDIR)
 		(cd $(LIBDIR); \
 		rm -f md5 /tmp/md5.yaze-ag; \
 		find . -type f -exec md5sum -b {} >>/tmp/md5.yaze-ag \; ; \
 		mv /tmp/md5.yaze-ag MD5SUMS)
+
+uninstall:
+		rm -f $(BINDIR)/cdm
+		rm -f $(BINDIR)/yaze_bin
+		rm -f $(BINDIR)/yaze
+		rm -f $(BINDIR)/yazedocu
+		rm -f $(BINDIR)/cpm
+		rm -f $(BINDIR)/z80
+		rm -f $(MANDIR)/yaze.1
+		rm -f $(MANDIR)/cdm.1
+		rm -f $(MANDIR)/cpm.1
+		rm -f $(MANDIR)/z80.1
+		rm -rf $(LIBDIR)
+
 
 md5:		$(DISTRIB)
 		(P=`pwd`; D=`basename $$P`; \
@@ -226,6 +240,7 @@ md5:		$(DISTRIB)
 		#rm -f yaze-ag.list
 
 gendirs:	doc_ydskfiles.txt
+		#rm -r disks
 		mkdir -p disks
 		for f in `cat doc_ydskfiles.txt`; \
 		do \
@@ -265,6 +280,9 @@ clean:;		rm -f *.o *~ core
 		rm -f *.i *.s
 		rm -f yaze yaze.sh crc32 cdm keytest yaze_bin
 		rm -rf /cygdrive/c/winbinaries
+
+distclean:	clean
+		rm -f *.ydsk
 
 #############################################
 # PGO (Profile Guided Optimization) for YAZE-AG
