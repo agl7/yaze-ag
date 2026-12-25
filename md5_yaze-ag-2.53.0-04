@@ -1,4 +1,4 @@
-f337211d6f9a9d7127df25101ecc4828 *Makefile
+1f5ffd2409e6c6e2631d86ba1e6aadd7 *Makefile
 e783fa611312f8d92129124fc070af2d *Makefile_solaris_cc-sparcv9
 2a5b8dea3d3cd7f5bdcb88abe968b1bf *Makefile_solaris_cc-x86_64
 60a1bd323b668ea7f04aa18d6aa362a5 *Makefile_solaris_gcc-sparcv9
@@ -61,7 +61,7 @@ b2bac3cef0bafd1efc3c4aa0fde60355 *doc_ydskfiles_windows.txt
 f4dd457378880f8e78a718f9ceca2e7d *TODO
 66a43cbdc13ce3a0d255ec800a4a2a49 *yaze-ag.iss
 4f7718fe329dedcdf71cd1fde90e8d46 *yazedocu
-a55b8f13f1cefa628c209e80d6da0fb4 *copyydsk.sh
+2c3af96ad0d816dbbb631925902f84f3 *copyydsk.sh
 c3217ade25ab57366be9e94400b6e842 *md5_yaze-ag-2.51.3
 caa6b7e458784b7b0573383a709aa991 *md5_yaze-ag-2.51.4-08
 54506d87bba651b2c4eb792037f7e68d *md5_yaze-ag-2.51.4-11

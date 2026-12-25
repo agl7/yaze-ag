@@ -26,6 +26,7 @@ OPTIMIZE	= -O3  -march=native -mtune=native
 # for clang x64/x86
 #OPTIMIZE	= -O3 -funroll-loops -fvectorize -fslp-vectorize -march=native -mtune=native
 
+# for Sparcv9
 #OPTIMIZE	= -fast -xO5 -xtarget=ultra3 -xarch=sparcvis -m64
 
 # for SSE2
@@ -242,7 +243,7 @@ genydsks:	doc_ydskfiles.txt
 				printf "create $$f 4M" | ./cdm; \
 				;; \
 		    esac; \
-		    ./cdm $$f <disks/$$f/copyback.cdm; \
+		    ./cdm $$f <disks/`basename $$f .ydsk`/copyback.cdm; \
 		done
 
 tar:		$(DISTRIB) md5

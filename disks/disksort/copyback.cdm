@@ -1,0 +1,16 @@
+cp u:disks/disksort/00/d.sub 0:d.sub
+cp u:disks/disksort/00/dd.sub 0:dd.sub
+cp u:disks/disksort/00/ccz.com 0:ccz.com
+attr 0:ccz.com +r
+cp u:disks/disksort/00/0-readme.1st 0:0-readme.1st
+cp u:disks/disksort/00/1-readme.1st 0:1-readme.1st
+cp u:disks/disksort/00/crcklist.crc 0:crcklist.crc
+cp u:disks/disksort/00/crcx-lst.crc 0:crcx-lst.crc
+cp u:disks/disksort/00/ddd.sub 0:ddd.sub
+cp u:disks/disksort/00/disksort.mak 0:disksort.mak
+cp u:disks/disksort/00/liesmich.1st 0:liesmich.1st
+cp u:disks/disksort/00/mylib.rel 0:mylib.rel
+attr 0:mylib.rel +r
+cp u:disks/disksort/00/stdio.h 0:stdio.h
+cp u:disks/disksort/00/xxxmain.rel 0:xxxmain.rel
+attr 0:xxxmain.rel +r

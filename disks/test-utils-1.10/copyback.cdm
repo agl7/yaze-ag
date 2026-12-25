@@ -1,0 +1,15 @@
+cp u:disks/test-utils-1.10/00/prelim.com 0:prelim.com
+cp u:disks/test-utils-1.10/00/savage.com 0:savage.com
+cp u:disks/test-utils-1.10/00/sys-old.com 0:sys-old.com
+cp u:disks/test-utils-1.10/00/timex.com 0:timex.com
+cp u:disks/test-utils-1.10/00/zexall.com 0:zexall.com
+cp u:disks/test-utils-1.10/00/zexdoc.com 0:zexdoc.com
+cp u:disks/test-utils-1.10/00/0-readme.1st 0:0-readme.1st
+cp u:disks/test-utils-1.10/00/crcklist.crc 0:crcklist.crc
+cp u:disks/test-utils-1.10/00/prelim.z80 0:prelim.z80
+cp u:disks/test-utils-1.10/00/savage.pas 0:savage.pas
+cp u:disks/test-utils-1.10/00/sys-old.azm 0:sys-old.azm
+cp u:disks/test-utils-1.10/00/zexall.z80 0:zexall.z80
+cp u:disks/test-utils-1.10/00/zexdoc.z80 0:zexdoc.z80
+cp u:disks/test-utils-1.10/00/crcx-lst.crc 0:crcx-lst.crc
+cp u:disks/test-utils-1.10/00/y.sub 0:y.sub
