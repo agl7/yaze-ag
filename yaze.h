@@ -18,11 +18,11 @@ You should have received a copy of the GNU General Public License
 along with this program; if not, write to the Free Software
 Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA. */
 
-#define VERSION "2.53.0"
-#define	DEVVER	"07"		/* developer version	*/
+#define VERSION "2.54.0"
+#define	DEVVER	"01"		/* developer version	*/
 #define MAINVersion	0x02
-#define SUBVersion	0x53
-#define DEVELVersion	7
+#define SUBVersion	0x54
+#define DEVELVersion	1
 
 /* #define	DEVVER	"RC4"	\* release candidate */
 /* Now it is in the Makefiles
